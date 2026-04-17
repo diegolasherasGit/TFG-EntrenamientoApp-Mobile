@@ -6,28 +6,36 @@ import { AuthProvider, useAuth } from '../src/context/AuthContext';
 import 'react-native-reanimated';
 
 function RootLayoutNav() {
-  const { token, isLoading } = useAuth();
+  const { token, user, isLoading } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
   useEffect(() => {
     if (isLoading) return;
 
-    const inAuthGroup = segments[0] === '(tabs)';
+    const inAuthGroup = segments[0] === '(tabs)' || segments[0] === 'settings' || segments[0] === '(admin)';
 
     if (!token && inAuthGroup) {
-      // Si no hay token y estamos en una ruta protegida, ir a login
-      router.replace('/');
-    } else if (token && !inAuthGroup) {
-      // Si hay token y estamos en login, ir al dashboard
-      router.replace('/(tabs)');
+      // Si el usuario no tiene sesion y está en una zona privada, forzamos /login
+      router.replace('/login');
+    } else if (token) {
+      if (user?.role === 'admin' && segments[0] !== '(admin)') {
+        // Los admins solo pueden estar en (admin), estrictamente
+        router.replace('/(admin)');
+      } else if (user?.role !== 'admin' && (segments[0] === '(admin)' || segments[0] === 'login')) {
+        // Los no admins no pueden entrar a (admin), si vienen de login los mandamos al panel normal
+        router.replace('/(tabs)');
+      }
     }
-  }, [token, isLoading, segments, router]);
+  }, [token, isLoading, segments, user]);
 
   return (
     <Stack>
       <Stack.Screen name="index" options={{ headerShown: false }} />
+      <Stack.Screen name="login" options={{ headerShown: false }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="(admin)" options={{ headerShown: false }} />
+      <Stack.Screen name="settings" options={{ headerShown: false, presentation: 'modal' }} />
     </Stack>
   );
 }
