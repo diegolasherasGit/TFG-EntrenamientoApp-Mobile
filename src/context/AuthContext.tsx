@@ -7,6 +7,7 @@ interface AuthContextType {
   isLoading: boolean;
   login: (token: string, userData: any) => Promise<void>;
   logout: () => Promise<void>;
+  updateSession: (userData: any) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -52,8 +53,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await SecureStore.deleteItemAsync('userData');
   };
 
+  const updateSession = async (userData: any) => {
+    setUser(userData);
+    await SecureStore.setItemAsync('userData', JSON.stringify(userData));
+  };
+
   return (
-    <AuthContext.Provider value={{ token, user, isLoading, login, logout }}>
+    <AuthContext.Provider value={{ token, user, isLoading, login, logout, updateSession }}>
       {children}
     </AuthContext.Provider>
   );
