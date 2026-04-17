@@ -1,6 +1,7 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { Platform, View } from 'react-native';
 import { Colors } from '../../constants/theme';
 
 export default function TabLayout() {
@@ -12,8 +13,8 @@ export default function TabLayout() {
         tabBarStyle: {
           backgroundColor: Colors.light.background,
           borderTopColor: Colors.light.border,
-          height: 60,
-          paddingBottom: 8,
+          height: Platform.OS === 'ios' ? 88 : 70, // Mayor altura para evitar botones de sistema
+          paddingBottom: Platform.OS === 'ios' ? 28 : 12,
           paddingTop: 8,
         },
         headerStyle: {
@@ -43,6 +44,13 @@ export default function TabLayout() {
         options={{
           title: 'Perfil',
           tabBarIcon: ({ color }) => <Ionicons name="person" size={24} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="calendar"
+        options={{
+          title: 'Calendario',
+          tabBarIcon: ({ color }) => <Ionicons name="calendar" size={24} color={color} />,
         }}
       />
     </Tabs>
