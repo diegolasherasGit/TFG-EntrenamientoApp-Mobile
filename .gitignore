@@ -42,3 +42,9 @@ app-example
 # generated native folders
 /ios
 /android
+
+# Testing & Logs
+coverage/
+*.txt
+__snapshots__/
+.jest/
