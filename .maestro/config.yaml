@@ -1,0 +1,40 @@
+# Configuración Maestro — orden de ejecución y variables compartidas
+appId: com.diego.tfgbulderland
+
+env:
+  ATHLETE_EMAIL: atleta.demo@bulderland.com
+  COACH_EMAIL: coach.demo@bulderland.com
+  ADMIN_EMAIL: admin@test.com
+  DELETED_USER_ID: "666666666666666666666664"
+  PLAN_NAME: Plan Fuerza Básica
+  EXPLORE_PLAN_NAME: Plan Exploración Voluntarios
+  TODAY_WORKOUT: Sesión de hoy - Fuerza
+  TOMORROW_WORKOUT: Sesión mañana - Resistencia
+  COMPLETED_WORKOUT: Sesión completada - Escalada
+  FRIDAY_WORKOUT: Sesión viernes - Bloques
+  NOTIFICATION_TITLE: Nuevo plan asignado
+  NEW_PLAN_NAME: Plan Maestro E2E
+  NEW_PLAN_START: "2026-07-01"
+  NEW_PLAN_END: "2026-12-31"
+  E2E_COACH_NAME: Entrenador E2E
+  E2E_COACH_EMAIL: coach.e2e@bulderland.com
+
+# Orden recomendado al ejecutar `maestro test .maestro/`
+flows:
+  - auth-invalid-login
+  - auth-logout
+  - login-flow
+  - athlete-flow
+  - athlete-explore-flow
+  - athlete-notifications-flow
+  - athlete-stats-flow
+  - athlete-complete-workout-flow
+  - coach-flow
+  - coach-create-plan-flow
+  - coach-manage-workout-flow
+  - settings-flow
+  - admin-flow
+  - admin-technique-flow
+  - admin-create-coach-flow
+  - admin-restore-user-flow
+  - admin-logout-flow

@@ -1,0 +1,308 @@
+appId: com.diego.tfgbulderland
+---
+# ===== E2E Coach Completo =====
+# Todas las interacciones posibles del entrenador
+
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+
+- runFlow:
+    file: subflows/login-coach.yaml
+
+# --- 1. Dashboard del Coach ---
+- extendedWaitUntil:
+    visible: "Panel de entrenador"
+    timeout: 20000
+
+- assertVisible: "Hola, Coach Carlos Méndez 👋"
+- assertVisible: "Planes"
+- assertVisible: "Atletas"
+- assertVisible: "Próximas Sesiones"
+
+# --- 2. Mis Planes (pestaña) ---
+- tapOn: "Planes"
+- extendedWaitUntil:
+    visible: "Mis Planes"
+    timeout: 20000
+
+- assertVisible: "Plan Fuerza Básica"
+
+# --- 2a. Crear plan nuevo ---
+- tapOn:
+    id: "fab-create-plan"
+- extendedWaitUntil:
+    visible: "Crear Nuevo Plan"
+    timeout: 8000
+
+- tapOn:
+    id: "coach-plan-name-input"
+- inputText: "Plan Maestro E2E"
+- hideKeyboard
+
+- tapOn:
+    id: "coach-plan-desc-input"
+- inputText: "Este es un plan creado de forma automatizada por las pruebas E2E de Maestro"
+- hideKeyboard
+
+- tapOn:
+    id: "coach-plan-start-input"
+- inputText: "2026-07-01"
+- hideKeyboard
+
+- tapOn:
+    id: "coach-plan-end-input"
+- inputText: "2026-12-31"
+- hideKeyboard
+
+- tapOn:
+    id: "save-plan-btn"
+
+- extendedWaitUntil:
+    visible: "Plan Maestro E2E"
+    timeout: 15000
+
+# --- 2b. Crear sesión para el nuevo Plan Maestro E2E ---
+- tapOn: "Plan Maestro E2E"
+
+- extendedWaitUntil:
+    visible: "Plan Maestro E2E"
+    timeout: 15000
+
+- tapOn:
+    id: "create-workout-btn"
+
+- extendedWaitUntil:
+    visible: "Nueva Sesión"
+    timeout: 8000
+
+- tapOn:
+    id: "create-workout-name-input"
+
+- inputText: "Sesion E2E - Fuerza"
+- hideKeyboard
+
+- tapOn:
+    id: "create-workout-duration-input"
+- eraseText: 50
+- inputText: "90"
+- hideKeyboard
+
+- tapOn:
+    id: "create-workout-date-input"
+- eraseText: 50
+- inputText: "2026-08-15"
+- hideKeyboard
+
+- tapOn:
+    id: "confirm-create-workout-btn"
+
+- extendedWaitUntil:
+    visible: "Sesion E2E - Fuerza"
+    timeout: 15000
+
+# --- 2b.1 Añadir ejercicio a la sesión recién creada ---
+- tapOn: "Sesion E2E - Fuerza"
+
+- extendedWaitUntil:
+    visible: "No hay ejercicios añadidos. ¡Añade el primero!"
+    timeout: 8000
+
+- tapOn:
+    id: "add-exercise-fab"
+
+- extendedWaitUntil:
+    visible: "Añadir Ejercicio"
+    timeout: 8000
+
+- tapOn:
+    id: "exercise-name-input"
+- inputText: "Press de Banca E2E"
+- hideKeyboard
+
+- tapOn:
+    id: "exercise-sets-input"
+- inputText: "4"
+- hideKeyboard
+
+- tapOn:
+    id: "exercise-reps-input"
+- inputText: "10"
+- hideKeyboard
+
+- tapOn:
+    id: "save-exercise-btn"
+
+- extendedWaitUntil:
+    visible: "Press de Banca E2E"
+    timeout: 10000
+
+# --- 2b.2 Duplicar la sesión E2E ---
+- tapOn:
+    id: "duplicate-workout-btn"
+- tapOn: "Duplicar"
+- extendedWaitUntil:
+    visible: "Sesion E2E - Fuerza (Copia)"
+    timeout: 15000
+
+- back
+
+# --- 2b.3 Duplicar el plan completo ---
+- tapOn:
+    id: "duplicate-plan-btn"
+- extendedWaitUntil:
+    visible: "Duplicar Plan"
+    timeout: 8000
+- tapOn: "Duplicar"
+- extendedWaitUntil:
+    visible: "Copia de Plan Maestro E2E"
+    timeout: 15000
+
+- back
+
+# --- 2c. Entrar en detalle del plan existente para continuar ---
+- extendedWaitUntil:
+    visible: "Plan Fuerza Básica"
+    timeout: 15000
+
+- tapOn: "Plan Fuerza Básica"
+
+- extendedWaitUntil:
+    visible: "Plan Fuerza Básica"
+    timeout: 15000
+
+# --- 2c.1 Probar el Chat del plan ---
+- tapOn:
+    id: "plan-chat-btn"
+- extendedWaitUntil:
+    visible: "Chat del Plan"
+    timeout: 10000
+
+- tapOn:
+    id: "chat-input"
+- inputText: "Mensaje de prueba E2E"
+- hideKeyboard
+
+- tapOn:
+    id: "chat-send-btn"
+
+- extendedWaitUntil:
+    visible: "Mensaje de prueba E2E"
+    timeout: 10000
+
+- back
+
+# --- 2c.2 Verificar sesiones ---
+- assertVisible: "Sesión de hoy - Fuerza"
+
+- scrollUntilVisible:
+    element: "Sesión completada - Escalada"
+    direction: DOWN
+- assertVisible: "Sesión completada - Escalada"
+
+# --- 2c. Editar plan ---
+- scrollUntilVisible:
+    element:
+      id: "edit-plan-btn"
+    direction: UP
+
+- tapOn:
+    id: "edit-plan-btn"
+- extendedWaitUntil:
+    visible: "Editar Plan"
+    timeout: 8000
+    optional: true
+
+- tapOn:
+    id: "save-edit-plan-btn"
+    optional: true
+
+# --- 2d. Ver detalle de sesión ---
+- tapOn: "Sesión de hoy - Fuerza"
+- extendedWaitUntil:
+    visible: "Sesión de hoy - Fuerza"
+    timeout: 10000
+
+- assertVisible: "Sentadillas"
+
+# --- 2e. Editar sesión ---
+- tapOn:
+    id: "edit-workout-btn"
+- extendedWaitUntil:
+    visible: "Guardar Cambios"
+    timeout: 8000
+    optional: true
+
+- tapOn:
+    id: "save-workout-metadata-btn"
+    optional: true
+
+- back
+- back
+
+# --- 3. Calendario ---
+- tapOn: "Panel"
+- extendedWaitUntil:
+    visible: "Panel de entrenador"
+    timeout: 10000
+
+- tapOn: "Ver calendario"
+- extendedWaitUntil:
+    visible: "Sesión de hoy - Fuerza"
+    timeout: 10000
+
+- tapOn: "Sesión de hoy - Fuerza"
+- extendedWaitUntil:
+    visible: "Sesión de hoy - Fuerza"
+    timeout: 10000
+- back
+- back
+
+# --- 4. Estadísticas del entrenador ---
+- tapOn: "Estadísticas"
+- extendedWaitUntil:
+    visible: "Estadísticas del entrenador"
+    timeout: 15000
+
+- assertVisible: "Atletas activos"
+- assertVisible: "Actividad del equipo"
+- scroll
+
+# --- 5. Perfil ---
+- tapOn: "Perfil"
+- extendedWaitUntil:
+    visible: "Carlos Méndez"
+    timeout: 10000
+
+- assertVisible: "Entrenador"
+
+# --- 5a. Videoteca desde perfil ---
+- tapOn:
+    id: "profile-technique"
+- extendedWaitUntil:
+    visible: "Técnica de Ejercicios"
+    timeout: 10000
+- back
+
+# --- 5b. Ajustes ---
+- tapOn:
+    id: "profile-settings"
+- extendedWaitUntil:
+    visible: "Ajustes de la cuenta"
+    timeout: 10000
+- back
+
+# --- 6. Cerrar Sesión ---
+- tapOn: "Perfil"
+- extendedWaitUntil:
+    visible: "Carlos Méndez"
+    timeout: 10000
+
+- tapOn:
+    id: "profile-logout"
+
+- extendedWaitUntil:
+    visible:
+      id: "login-screen"
+    timeout: 10000
