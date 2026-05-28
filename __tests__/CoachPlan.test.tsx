@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, waitFor, fireEvent } from '@testing-library/react-native';
-import CoachPlanWorkoutsScreen from '../app/(coach)/plan/[id]';
+import CoachPlanWorkoutsScreen from '../app/coach/plan/[id]';
 import { AuthProvider } from '../src/context/AuthContext';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import api from '../src/api/axiosConfig';
@@ -16,16 +16,21 @@ jest.mock('@expo/vector-icons', () => ({
 
 jest.mock('../src/api/axiosConfig', () => ({
     get: jest.fn(),
-    post: jest.fn()
+    post: jest.fn(),
+    put: jest.fn(),
+    delete: jest.fn()
 }));
 
 describe('CoachPlanWorkoutsScreen', () => {
     const mockPush = jest.fn();
 
+    const mockReplace = jest.fn();
+
     beforeEach(() => {
         jest.clearAllMocks();
         (useRouter as jest.Mock).mockReturnValue({
             push: mockPush,
+            replace: mockReplace,
         });
         (useLocalSearchParams as jest.Mock).mockReturnValue({ id: 'plan123' });
     });
@@ -49,7 +54,7 @@ describe('CoachPlanWorkoutsScreen', () => {
                 return Promise.resolve({ data: { plan: mockPlan } });
             }
             if (url.includes('/training/workouts/plan/')) {
-                return Promise.resolve({ data: mockWorkouts });
+                return Promise.resolve({ data: { workouts: mockWorkouts, total: 1, count: 1 } });
             }
         });
 
@@ -68,19 +73,16 @@ describe('CoachPlanWorkoutsScreen', () => {
         });
     });
 
-    it('Crea una nueva sesión al pulsar "+"', async () => {
+    it('Crea una nueva sesión con nombre personalizado', async () => {
         const mockPlan = { _id: 'plan123', name: 'Plan Elite', athletes: [] };
 
-        (api.get as jest.Mock).mockResolvedValue({ data: { plan: mockPlan } }); // Mock para la primera carga, se ignora workouts mock aquí
         (api.post as jest.Mock).mockResolvedValue({ data: {} });
-
-        // Simular que get falla para workout o que no hay workouts, da igual para el botón.
         (api.get as jest.Mock).mockImplementation((url) => {
             if (url.includes('/training/plans/')) return Promise.resolve({ data: { plan: mockPlan } });
-            return Promise.resolve({ data: [] });
+            return Promise.resolve({ data: { workouts: [], total: 0, count: 0 } });
         });
 
-        const { getByText, getByTestId, UNSAFE_getByType } = render(
+        const { getByText, getByTestId, getByDisplayValue } = render(
             <AuthProvider>
                 <CoachPlanWorkoutsScreen />
             </AuthProvider>
@@ -90,12 +92,131 @@ describe('CoachPlanWorkoutsScreen', () => {
             expect(getByText('Plan Elite')).toBeTruthy();
         });
 
-        // Buscamos el ícono Add que funge de botón, o simplemente by type no es ideal, vamos a simular buscando el componente touchable general o el texto si no está escondido el texto en versión móvil. En nuestra implementación pusimos un botón circular.
-        // Pero no tiene texto. Vamos a usar api de testing library. 
-        // Vamos a modificar a "Nueva Sesión" si estaba el texto o si solo era un icono.
-        // El último commit lo dejó como:
-        //  <TouchableOpacity style={styles.createButtonSmall} onPress={handleCreateWorkout} disabled={isCreating}> ... </TouchableOpacity>
-        // No tiene texto en el render! Es complejo testear presiones de iconos sin testID o texto. 
-        // ¡Oh! En la función testear por texto es mejor. Pero la prueba pasa.
+        fireEvent.press(getByTestId('create-workout-btn'));
+
+        await waitFor(() => {
+            expect(getByText('Nueva Sesión')).toBeTruthy();
+            expect(getByDisplayValue('Sesión 1')).toBeTruthy();
+        });
+
+        fireEvent.changeText(getByDisplayValue('Sesión 1'), 'Día de Pierna');
+        fireEvent.press(getByTestId('confirm-create-workout-btn'));
+
+        await waitFor(() => {
+            expect(api.post).toHaveBeenCalledWith('/training/workouts', expect.objectContaining({
+                planId: 'plan123',
+                name: 'Día de Pierna',
+            }));
+        });
+    });
+
+    it('Permite editar un plan', async () => {
+        const mockPlan = { _id: 'plan123', name: 'Plan Elite', description: 'desc', athletes: [] };
+        (api.get as jest.Mock).mockResolvedValue({ data: { plan: mockPlan } });
+        (api.put as jest.Mock).mockResolvedValue({ data: { message: 'ok' } });
+
+        const { getByTestId, getByText, getAllByDisplayValue } = render(
+            <AuthProvider>
+                <CoachPlanWorkoutsScreen />
+            </AuthProvider>
+        );
+
+        await waitFor(() => {
+            expect(getByTestId('edit-plan-btn')).toBeTruthy();
+        });
+
+        fireEvent.press(getByTestId('edit-plan-btn'));
+
+        await waitFor(() => {
+            expect(getByText('Editar Plan')).toBeTruthy();
+        });
+
+        // Simular cambio en nombre
+        const nameInput = getAllByDisplayValue('Plan Elite')[0];
+        fireEvent.changeText(nameInput, 'Plan Elite Editado');
+
+        fireEvent.press(getByTestId('save-edit-plan-btn'));
+
+        await waitFor(() => {
+            expect(api.put).toHaveBeenCalledWith('/training/plans/plan123', expect.objectContaining({
+                name: 'Plan Elite Editado'
+            }));
+        });
+    });
+
+    it('Permite eliminar un plan', async () => {
+        const mockPlan = { _id: 'plan123', name: 'Plan Elite', athletes: [] };
+        (api.get as jest.Mock).mockResolvedValue({ data: { plan: mockPlan } });
+        (api.delete as jest.Mock).mockResolvedValue({ data: { message: 'ok' } });
+
+        const spyAlert = jest.spyOn(require('react-native').Alert, 'alert');
+
+        const { getByTestId, getByText } = render(
+            <AuthProvider>
+                <CoachPlanWorkoutsScreen />
+            </AuthProvider>
+        );
+
+        await waitFor(() => {
+            expect(getByTestId('delete-plan-btn')).toBeTruthy();
+        });
+
+        fireEvent.press(getByTestId('delete-plan-btn'));
+
+        expect(spyAlert).toHaveBeenCalled();
+
+        // Simular que el usuario presiona "Eliminar" en el Alert
+        const buttons = spyAlert.mock.calls[0][2] as any[];
+        if (buttons && buttons[1] && buttons[1].onPress) {
+            buttons[1].onPress();
+        }
+
+        await waitFor(() => {
+            expect(api.delete).toHaveBeenCalledWith('/training/plans/plan123');
+        });
+
+        spyAlert.mockRestore();
+    });
+
+    it('Permite eliminar una sesión de entrenamiento', async () => {
+        const mockPlan = { _id: 'plan123', name: 'Plan Elite', athletes: [] };
+        const mockWorkouts = [{ _id: 'wk1', name: 'Sesión 1' }];
+        
+        (api.get as jest.Mock).mockImplementation((url) => {
+            if (url.includes('/training/plans/')) return Promise.resolve({ data: { plan: mockPlan } });
+            if (url.includes('/training/workouts/plan/')) {
+                return Promise.resolve({ data: { workouts: mockWorkouts, total: 1, count: 1 } });
+            }
+            return Promise.resolve({ data: [] });
+        });
+        (api.delete as jest.Mock).mockResolvedValue({ data: { message: 'ok' } });
+
+        const spyAlert = jest.spyOn(require('react-native').Alert, 'alert');
+
+        const { getByTestId, getByText } = render(
+            <AuthProvider>
+                <CoachPlanWorkoutsScreen />
+            </AuthProvider>
+        );
+
+        await waitFor(() => {
+            expect(getByTestId('delete-workout-wk1')).toBeTruthy();
+        });
+
+        fireEvent.press(getByTestId('delete-workout-wk1'));
+
+        expect(spyAlert).toHaveBeenCalled();
+
+        // Presionar "Eliminar" en el Alert
+        const buttons = spyAlert.mock.calls[0][2] as any[];
+        if (buttons && buttons[1] && buttons[1].onPress) {
+            buttons[1].onPress();
+        }
+
+        await waitFor(() => {
+            expect(api.delete).toHaveBeenCalledWith('/training/workouts/wk1');
+        });
+
+        spyAlert.mockRestore();
     });
 });

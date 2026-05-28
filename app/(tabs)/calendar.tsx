@@ -4,6 +4,8 @@ import { Calendar, LocaleConfig } from 'react-native-calendars';
 import { Colors } from '../../constants/theme';
 import api from '../../src/api/axiosConfig';
 import { useAuth } from '../../src/context/AuthContext';
+import { getUserId } from '../../src/types/user';
+import { useAppTheme } from '../../src/context/ThemeContext';
 import { useRouter } from 'expo-router';
 
 // Configurar calendario al español
@@ -19,12 +21,16 @@ LocaleConfig.defaultLocale = 'es';
 export default function CalendarScreen() {
     const { user } = useAuth();
     const router = useRouter();
+    const { activeTheme } = useAppTheme();
+    const styles = getStyles(activeTheme);
     const today = new Date().toISOString().split('T')[0];
 
     const [workoutsByDate, setWorkoutsByDate] = useState<{ [date: string]: any[] }>({});
     const [markedDates, setMarkedDates] = useState<{ [date: string]: any }>({});
     const [selectedDate, setSelectedDate] = useState(today);
     const [loading, setLoading] = useState(true);
+
+    const [workouts, setWorkouts] = useState<any[]>([]);
 
     useEffect(() => {
         fetchCalendarData();
@@ -34,13 +40,11 @@ export default function CalendarScreen() {
         if (!user) return;
         try {
             setLoading(true);
-            const res = await api.get(`/training/workouts/calendar/my-calendar?userId=${user.id}&role=${user.role}`);
-            const workouts = res.data;
+            const res = await api.get(`/training/workouts/calendar/my-calendar?userId=${getUserId(user)}&role=${user.role}`);
+            setWorkouts(res.data);
 
             const byDate: { [date: string]: any[] } = {};
-            const marks: { [date: string]: any } = {};
-
-            workouts.forEach((w: any) => {
+            res.data.forEach((w: any) => {
                 const dateKey = new Date(w.date).toISOString().split('T')[0];
                 if (!byDate[dateKey]) byDate[dateKey] = [];
                 byDate[dateKey].push({
@@ -49,18 +53,8 @@ export default function CalendarScreen() {
                     planName: w.plan?.name || 'Plan de entrenamiento',
                     exercisesCount: w.exercises?.length || 0,
                 });
-                marks[dateKey] = { marked: true, dotColor: Colors.light.primary };
             });
-
             setWorkoutsByDate(byDate);
-            // Highlight start date
-            const updatedMarks = { ...marks };
-            updatedMarks[today] = {
-                ...(updatedMarks[today] || {}),
-                selected: true,
-                selectedColor: Colors.light.primary,
-            };
-            setMarkedDates(updatedMarks);
         } catch (error) {
             console.error('Error fetching calendar data:', error);
         } finally {
@@ -68,31 +62,35 @@ export default function CalendarScreen() {
         }
     };
 
-    const handleDayPress = (day: any) => {
-        const date = day.dateString;
-        setSelectedDate(date);
+    // Recalcular marcas cuando cambia el tema o los datos
+    useEffect(() => {
+        const marks: { [date: string]: any } = {};
 
-        // Update marks to show selected day
-        setMarkedDates(prev => {
-            const updated = { ...prev };
-            // Remove 'selected' from previous day
-            Object.keys(updated).forEach(k => {
-                if (updated[k].selected) {
-                    updated[k] = { ...updated[k], selected: false };
-                }
-            });
-            updated[date] = {
-                ...(updated[date] || {}),
-                selected: true,
-                selectedColor: Colors.light.primary,
+        workouts.forEach((w: any) => {
+            const dateKey = new Date(w.date).toISOString().split('T')[0];
+            marks[dateKey] = {
+                marked: true,
+                dotColor: Colors[activeTheme].primary
             };
-            return updated;
         });
+
+        // Highlight selected date
+        marks[selectedDate] = {
+            ...(marks[selectedDate] || {}),
+            selected: true,
+            selectedColor: Colors[activeTheme].primary,
+        };
+
+        setMarkedDates(marks);
+    }, [workouts, activeTheme, selectedDate]);
+
+    const handleDayPress = (day: any) => {
+        setSelectedDate(day.dateString);
     };
 
     const handlePressWorkout = (workoutId: string) => {
         if (user?.role === 'coach') {
-            router.push(`/(coach)/workout/${workoutId}` as any);
+            router.push(`/coach/workout/${workoutId}` as any);
         } else {
             router.push(`/athlete/workout/${workoutId}` as any);
         }
@@ -102,8 +100,8 @@ export default function CalendarScreen() {
 
     if (loading) {
         return (
-            <View style={styles.centerContainer}>
-                <ActivityIndicator size="large" color={Colors.light.primary} />
+            <View style={[styles.centerContainer, { backgroundColor: Colors[activeTheme].background }]}>
+                <ActivityIndicator size="large" color={Colors[activeTheme].primary} />
             </View>
         );
     }
@@ -115,10 +113,16 @@ export default function CalendarScreen() {
                 markedDates={markedDates}
                 onDayPress={handleDayPress}
                 theme={{
-                    todayTextColor: Colors.light.primary,
-                    selectedDayBackgroundColor: Colors.light.primary,
-                    dotColor: Colors.light.primary,
-                    arrowColor: Colors.light.primary,
+                    calendarBackground: Colors[activeTheme].surface,
+                    textSectionTitleColor: Colors[activeTheme].text,
+                    dayTextColor: Colors[activeTheme].text,
+                    todayTextColor: Colors[activeTheme].primary,
+                    selectedDayTextColor: '#fff',
+                    monthTextColor: Colors[activeTheme].text,
+                    selectedDayBackgroundColor: Colors[activeTheme].primary,
+                    dotColor: Colors[activeTheme].primary,
+                    arrowColor: Colors[activeTheme].primary,
+                    textDisabledColor: Colors[activeTheme].icon,
                 }}
             />
 
@@ -126,7 +130,7 @@ export default function CalendarScreen() {
                 <Text style={styles.listHeaderText}>
                     {selectedWorkouts.length > 0
                         ? `${selectedWorkouts.length} sesión(es) para este día`
-                        : 'Día libre de entrenamiento'}
+                        : user?.role === 'coach' ? 'Sin sesiones programadas este día' : 'Día libre de entrenamiento'}
                 </Text>
             </View>
 
@@ -143,7 +147,9 @@ export default function CalendarScreen() {
                 )}
                 ListEmptyComponent={
                     <View style={styles.emptyDate}>
-                        <Text style={styles.emptyText}>Sin entrenamientos programados</Text>
+                        <Text style={styles.emptyText}>
+                            {user?.role === 'coach' ? 'No hay sesiones en tus planes para este día' : 'Sin entrenamientos programados'}
+                        </Text>
                     </View>
                 }
                 contentContainerStyle={{ padding: 12 }}
@@ -152,32 +158,32 @@ export default function CalendarScreen() {
     );
 }
 
-const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: Colors.light.surface },
+const getStyles = (theme: 'light' | 'dark') => StyleSheet.create({
+    container: { flex: 1, backgroundColor: Colors[theme].surface },
     centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     listHeader: {
         paddingHorizontal: 16,
         paddingVertical: 10,
-        backgroundColor: Colors.light.background,
+        backgroundColor: Colors[theme].background,
         borderTopWidth: 1,
-        borderTopColor: Colors.light.border,
+        borderTopColor: Colors[theme].border,
     },
     listHeaderText: {
         fontSize: 14,
         fontWeight: '600',
-        color: Colors.light.secondary,
+        color: Colors[theme].secondary,
     },
     item: {
-        backgroundColor: 'white',
+        backgroundColor: Colors[theme].background,
         borderRadius: 8,
         padding: 15,
         marginBottom: 10,
         borderLeftWidth: 4,
-        borderLeftColor: Colors.light.primary,
+        borderLeftColor: Colors[theme].primary,
         elevation: 2,
     },
-    itemTitle: { fontSize: 16, fontWeight: 'bold', color: Colors.light.text },
-    itemDescription: { fontSize: 13, color: Colors.light.icon, marginTop: 4 },
+    itemTitle: { fontSize: 16, fontWeight: 'bold', color: Colors[theme].text },
+    itemDescription: { fontSize: 13, color: Colors[theme].icon, marginTop: 4 },
     emptyDate: { alignItems: 'center', paddingTop: 30 },
-    emptyText: { color: Colors.light.icon, fontSize: 14, fontStyle: 'italic' },
+    emptyText: { color: Colors[theme].icon, fontSize: 14, fontStyle: 'italic' },
 });

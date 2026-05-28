@@ -2,6 +2,8 @@
 
 # dependencies
 node_modules/
+.pnpm-store/
+package-lock.json
 
 # Expo
 .expo/
@@ -30,9 +32,13 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
-.env
-.env*.local
+# Env (copiar google-services.json desde Firebase Console; ver app.json)
+.env*
+!.env.example
+.env*.bak
+
+# Firebase / Google (generar en Firebase Console; no commitear credenciales reales)
+google-services.json
 
 # typescript
 *.tsbuildinfo
@@ -43,8 +49,14 @@ app-example
 /ios
 /android
 
-# Testing & Logs
+# Testing
 coverage/
-*.txt
+coverage_report.txt
 __snapshots__/
 .jest/
+
+# Maestro and E2E Tests
+videos-maestro/
+test.log
+test_output.txt
+*.log

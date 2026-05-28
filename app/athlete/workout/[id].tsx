@@ -5,11 +5,16 @@ import { Ionicons } from '@expo/vector-icons';
 import api from '../../../src/api/axiosConfig';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../../../src/context/AuthContext';
+import { getUserId } from '../../../src/types/user';
+import { useAppTheme } from '../../../src/context/ThemeContext';
+import { getExerciseDisplayFields } from '../../../src/utils/training';
 
 export default function AthleteWorkoutScreen() {
     const { id } = useLocalSearchParams();
     const router = useRouter();
     const { user } = useAuth();
+    const { activeTheme } = useAppTheme();
+    const styles = getStyles(activeTheme);
 
     const [workout, setWorkout] = useState<any>(null);
     const [loading, setLoading] = useState(true);
@@ -32,14 +37,17 @@ export default function AthleteWorkoutScreen() {
 
             // Initialize logging state based on the template
             if (wdata.exercises) {
-                const initLog = wdata.exercises.map((ex: any) => ({
-                    name: ex.name,
-                    sets: ex.sets?.toString() || '0',
-                    reps: ex.reps?.toString() || '0',
-                    load: ex.load || '',
-                    completed: false,
-                    notes: ''
-                }));
+                const initLog = wdata.exercises.map((ex: any) => {
+                    const fields = getExerciseDisplayFields(ex);
+                    return {
+                        name: fields.name,
+                        sets: fields.sets?.toString() || '0',
+                        reps: fields.reps?.toString() || '0',
+                        load: fields.load || '',
+                        completed: false,
+                        notes: '',
+                    };
+                });
                 setExercisesLog(initLog);
             }
         } catch (error) {
@@ -87,7 +95,7 @@ export default function AthleteWorkoutScreen() {
             }));
 
             const payload = {
-                athleteId: user?.id,
+                athleteId: getUserId(user),
                 workoutId: id,
                 completed: true,
                 notes: generalNotes,
@@ -110,11 +118,11 @@ export default function AthleteWorkoutScreen() {
         <View style={[styles.exerciseCard, item.completed && styles.exerciseCardCompleted]}>
             <View style={styles.cardHeader}>
                 <Text style={styles.exerciseName}>{item.name}</Text>
-                <TouchableOpacity onPress={() => toggleCompleted(index)}>
+                <TouchableOpacity testID={`toggle-exercise-${index}`} onPress={() => toggleCompleted(index)}>
                     <Ionicons
                         name={item.completed ? "checkmark-circle" : "ellipse-outline"}
                         size={28}
-                        color={item.completed ? Colors.light.primary : Colors.light.icon}
+                        color={item.completed ? Colors[activeTheme].primary : Colors[activeTheme].icon}
                     />
                 </TouchableOpacity>
             </View>
@@ -145,6 +153,7 @@ export default function AthleteWorkoutScreen() {
                         value={item.load}
                         onChangeText={(val) => updateExerciseLog(index, 'load', val)}
                         placeholder="Ej. BW, 80kg"
+                        placeholderTextColor={Colors[activeTheme].icon}
                     />
                 </View>
             </View>
@@ -156,6 +165,7 @@ export default function AthleteWorkoutScreen() {
                     value={item.notes}
                     onChangeText={(val) => updateExerciseLog(index, 'notes', val)}
                     placeholder="Escribe aquí notas adicionales..."
+                    placeholderTextColor={Colors[activeTheme].icon}
                 />
             </View>
         </View>
@@ -164,13 +174,13 @@ export default function AthleteWorkoutScreen() {
     if (loading) {
         return (
             <View style={styles.centerContainer}>
-                <ActivityIndicator size="large" color={Colors.light.primary} />
+                <ActivityIndicator size="large" color={Colors[activeTheme].primary} />
             </View>
         );
     }
 
     return (
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.container}>
+        <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={Platform.OS === 'ios' ? 60 : 0} style={styles.container}>
             <FlatList
                 data={exercisesLog}
                 keyExtractor={(_, index) => `ex-${index}`}
@@ -189,10 +199,11 @@ export default function AthleteWorkoutScreen() {
                             style={styles.generalNotes}
                             multiline
                             placeholder="¿Cómo te sentiste de energía hoy?"
+                            placeholderTextColor={Colors[activeTheme].icon}
                             value={generalNotes}
                             onChangeText={setGeneralNotes}
                         />
-                        <TouchableOpacity style={styles.submitButton} onPress={handleSubmitLog} disabled={submitting}>
+                        <TouchableOpacity testID="submit-workout-btn" style={styles.submitButton} onPress={handleSubmitLog} disabled={submitting}>
                             {submitting ? (
                                 <ActivityIndicator color="#fff" />
                             ) : (
@@ -206,40 +217,40 @@ export default function AthleteWorkoutScreen() {
     );
 }
 
-const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: Colors.light.surface },
+const getStyles = (theme: 'light' | 'dark') => StyleSheet.create({
+    container: { flex: 1, backgroundColor: Colors[theme].surface },
     centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     header: { paddingBottom: 20 },
-    title: { fontSize: 26, fontWeight: '800', color: Colors.light.text },
-    subtitle: { fontSize: 14, color: Colors.light.icon, marginTop: 4 },
+    title: { fontSize: 26, fontWeight: '800', color: Colors[theme].text },
+    subtitle: { fontSize: 14, color: Colors[theme].icon, marginTop: 4 },
     listContent: { padding: 20 },
 
     exerciseCard: {
-        backgroundColor: Colors.light.background,
+        backgroundColor: Colors[theme].background,
         borderRadius: 12,
         marginBottom: 16,
         padding: 16,
         borderWidth: 1,
-        borderColor: Colors.light.border,
+        borderColor: Colors[theme].border,
         shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 3, elevation: 1
     },
     exerciseCardCompleted: {
-        borderColor: Colors.light.primary,
-        backgroundColor: '#f1f8ee' // light green tint
+        borderColor: Colors[theme].primary,
+        backgroundColor: theme === 'dark' ? 'rgba(76, 175, 80, 0.1)' : '#f1f8ee'
     },
     cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-    exerciseName: { fontSize: 18, fontWeight: '700', color: Colors.light.text },
+    exerciseName: { fontSize: 18, fontWeight: '700', color: Colors[theme].text },
 
     row: { flexDirection: 'row', justifyContent: 'space-between' },
     inputGroup: { flex: 1, marginRight: 8 },
     inputGroupMerged: { marginTop: 12 },
-    label: { fontSize: 12, fontWeight: '600', color: Colors.light.icon, marginBottom: 4, textTransform: 'uppercase' },
-    inputSmall: { backgroundColor: Colors.light.surface, borderWidth: 1, borderColor: '#e9ecef', borderRadius: 8, height: 40, paddingHorizontal: 10, color: Colors.light.text },
-    inputNote: { backgroundColor: Colors.light.surface, borderWidth: 1, borderColor: '#e9ecef', borderRadius: 8, height: 40, paddingHorizontal: 10, color: Colors.light.text },
+    label: { fontSize: 12, fontWeight: '600', color: Colors[theme].icon, marginBottom: 4, textTransform: 'uppercase' },
+    inputSmall: { backgroundColor: Colors[theme].surface, borderWidth: 1, borderColor: Colors[theme].border, borderRadius: 8, height: 40, paddingHorizontal: 10, color: Colors[theme].text },
+    inputNote: { backgroundColor: Colors[theme].surface, borderWidth: 1, borderColor: Colors[theme].border, borderRadius: 8, height: 40, paddingHorizontal: 10, color: Colors[theme].text },
 
     footer: { marginTop: 24, paddingBottom: 40 },
-    generalNotes: { backgroundColor: Colors.light.background, borderWidth: 1, borderColor: Colors.light.border, borderRadius: 12, minHeight: 80, padding: 12, color: Colors.light.text, textAlignVertical: 'top', marginBottom: 20 },
+    generalNotes: { backgroundColor: Colors[theme].background, borderWidth: 1, borderColor: Colors[theme].border, borderRadius: 12, minHeight: 80, padding: 12, color: Colors[theme].text, textAlignVertical: 'top', marginBottom: 20 },
 
-    submitButton: { backgroundColor: Colors.light.primary, height: 56, borderRadius: 12, justifyContent: 'center', alignItems: 'center', shadowColor: Colors.light.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 5, elevation: 4 },
+    submitButton: { backgroundColor: Colors[theme].primary, height: 56, borderRadius: 12, justifyContent: 'center', alignItems: 'center', shadowColor: Colors[theme].primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 5, elevation: 4 },
     submitButtonText: { color: '#fff', fontSize: 18, fontWeight: '700' }
 });

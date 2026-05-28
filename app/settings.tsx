@@ -4,35 +4,49 @@ import { Colors } from '../constants/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../src/context/AuthContext';
+import { getUserId } from '../src/types/user';
+import { useAppTheme } from '../src/context/ThemeContext';
 import api from '../src/api/axiosConfig';
+import ChangePasswordModal from '../src/components/ChangePasswordModal';
+import { useLocalSearchParams } from 'expo-router';
 
 export default function SettingsScreen() {
     const router = useRouter();
+    const { openPassword } = useLocalSearchParams<{ openPassword?: string }>();
     const { user, logout, updateSession } = useAuth();
+    const { themeMode, setThemeMode, activeTheme } = useAppTheme();
+    const styles = getStyles(activeTheme);
 
     // Settings state
-    const [notifications, setNotifications] = useState(true);
-    const [darkMode, setDarkMode] = useState(false);
+    const [notifications, setNotifications] = useState(user?.notificationsEnabled ?? true);
+
+    const handleToggleNotifications = async (value: boolean) => {
+        // Optimistic update
+        setNotifications(value);
+        try {
+            const response = await api.put(`/users/profile/${getUserId(user)}`, { notificationsEnabled: value });
+            if (response.status === 200) {
+                const updatedUser = { ...user, notificationsEnabled: value };
+                await updateSession(updatedUser);
+            }
+        } catch (error) {
+            console.error('Error al actualizar preferencias de notificaciones:', error);
+            setNotifications(!value); // Revert on error
+            Alert.alert('Error', 'No se pudo actualizar la preferencia de notificaciones.');
+        }
+    };
 
     // Edit modal state
     const [modalVisible, setModalVisible] = useState(false);
-    const [editField, setEditField] = useState<'name' | 'email' | 'password'>('name');
+    const [editField, setEditField] = useState<'name' | 'email'>('name');
     const [editValue, setEditValue] = useState('');
-    const [oldPasswordValue, setOldPasswordValue] = useState('');
-    const [showOldPassword, setShowOldPassword] = useState(false);
-    const [showNewPassword, setShowNewPassword] = useState(false);
+    const [passwordModalVisible, setPasswordModalVisible] = useState(openPassword === '1');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const handleOpenEdit = (field: 'name' | 'email' | 'password') => {
+    const handleOpenEdit = (field: 'name' | 'email') => {
         setEditField(field);
         if (field === 'name') setEditValue(user?.name || '');
-        else if (field === 'email') setEditValue(user?.email || '');
-        else {
-            setEditValue('');
-            setOldPasswordValue('');
-            setShowOldPassword(false);
-            setShowNewPassword(false);
-        }
+        else setEditValue(user?.email || '');
         setModalVisible(true);
     };
 
@@ -42,34 +56,14 @@ export default function SettingsScreen() {
             return;
         }
 
-        if (editField === 'password') {
-            if (!oldPasswordValue.trim()) {
-                Alert.alert('¡Ups!', 'Necesitamos que introduzcas tu contraseña actual para confirmar el cambio.');
-                return;
-            }
-            const passwordRegex = /^(?=.*[A-Z])(?=.*\d).{7,}$/;
-            if (!passwordRegex.test(editValue)) {
-                Alert.alert(
-                    'Contraseña poco segura',
-                    'Para proteger mejor tu cuenta, la contraseña debe tener:\n• Al menos 7 caracteres\n• Una letra mayúscula\n• Un número'
-                );
-                return;
-            }
-        }
-
         setIsSubmitting(true);
         try {
-            const body: any = {};
-            body[editField] = editValue;
-            if (editField === 'password') {
-                body.oldPassword = oldPasswordValue;
-            }
+            const body: Record<string, string> = { [editField]: editValue };
 
-            const response = await api.put(`/users/profile/${user?.id || user?._id}`, body);
+            const response = await api.put(`/users/profile/${getUserId(user)}`, body);
 
             if (response.status === 200) {
-                const updatedUser = { ...user, ...body };
-                const dataFromApi = response.data.user || updatedUser;
+                const dataFromApi = response.data.user || { ...user, [editField]: editValue };
                 await updateSession(dataFromApi);
                 Alert.alert('¡Todo listo!', 'Tu perfil se ha actualizado correctamente.');
                 setModalVisible(false);
@@ -94,7 +88,7 @@ export default function SettingsScreen() {
                     style: 'destructive',
                     onPress: async () => {
                         try {
-                            const response = await api.delete(`/users/profile/${user?.id || user?._id}`);
+                            const response = await api.delete(`/users/profile/${getUserId(user)}`);
                             if (response.status === 200) {
                                 await logout();
                                 router.replace('/login');
@@ -109,19 +103,14 @@ export default function SettingsScreen() {
     };
 
     const getFieldTitle = () => {
-        switch (editField) {
-            case 'name': return 'Cambiar Nombre';
-            case 'email': return 'Cambiar Correo Electrónico';
-            case 'password': return 'Cambiar Contraseña';
-            default: return 'Editar';
-        }
+        return editField === 'name' ? 'Cambiar Nombre' : 'Cambiar Correo Electrónico';
     };
 
     return (
-        <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <ScrollView testID="settings-screen" style={styles.container} contentContainerStyle={styles.content}>
             <View style={styles.header}>
                 <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-                    <Ionicons name="arrow-back" size={24} color={Colors.light.background} />
+                    <Ionicons name="arrow-back" size={24} color="#fff" />
                 </TouchableOpacity>
                 <Text style={styles.headerTitle}>Ajustes de la cuenta</Text>
             </View>
@@ -132,38 +121,38 @@ export default function SettingsScreen() {
                 <View style={styles.card}>
                     <TouchableOpacity style={styles.row} onPress={() => handleOpenEdit('name')}>
                         <View style={styles.rowIcon}>
-                            <Ionicons name="person-outline" size={20} color={Colors.light.primary} />
+                            <Ionicons name="person-outline" size={20} color={Colors[activeTheme].primary} />
                         </View>
                         <View style={styles.rowTextContainer}>
                             <Text style={styles.rowTitle}>Nombre</Text>
                             <Text style={styles.rowSubtitle}>{user?.name || 'Deportista'}</Text>
                         </View>
-                        <Ionicons name="chevron-forward" size={18} color="#ccc" />
+                        <Ionicons name="chevron-forward" size={18} color={Colors[activeTheme].icon} />
                     </TouchableOpacity>
 
                     <View style={styles.divider} />
 
                     <TouchableOpacity style={styles.row} onPress={() => handleOpenEdit('email')}>
                         <View style={styles.rowIcon}>
-                            <Ionicons name="mail-outline" size={20} color={Colors.light.primary} />
+                            <Ionicons name="mail-outline" size={20} color={Colors[activeTheme].primary} />
                         </View>
                         <View style={styles.rowTextContainer}>
                             <Text style={styles.rowTitle}>Correo Electrónico</Text>
                             <Text style={styles.rowSubtitle}>{user?.email || 'email@ejemplo.com'}</Text>
                         </View>
-                        <Ionicons name="chevron-forward" size={18} color="#ccc" />
+                        <Ionicons name="chevron-forward" size={18} color={Colors[activeTheme].icon} />
                     </TouchableOpacity>
 
                     <View style={styles.divider} />
 
-                    <TouchableOpacity style={styles.row} onPress={() => handleOpenEdit('password')}>
+                    <TouchableOpacity style={styles.row} onPress={() => setPasswordModalVisible(true)} testID="settings-change-password">
                         <View style={styles.rowIcon}>
-                            <Ionicons name="lock-closed-outline" size={20} color={Colors.light.primary} />
+                            <Ionicons name="lock-closed-outline" size={20} color={Colors[activeTheme].primary} />
                         </View>
                         <View style={styles.rowTextContainer}>
                             <Text style={styles.rowTitle}>Cambiar contraseña</Text>
                         </View>
-                        <Ionicons name="chevron-forward" size={18} color="#ccc" />
+                        <Ionicons name="chevron-forward" size={18} color={Colors[activeTheme].icon} />
                     </TouchableOpacity>
                 </View>
             </View>
@@ -174,16 +163,16 @@ export default function SettingsScreen() {
                 <View style={styles.card}>
                     <View style={styles.row}>
                         <View style={styles.rowIcon}>
-                            <Ionicons name="notifications-outline" size={20} color={Colors.light.primary} />
+                            <Ionicons name="notifications-outline" size={20} color={Colors[activeTheme].primary} />
                         </View>
                         <View style={styles.rowTextContainer}>
                             <Text style={styles.rowTitle}>Notificaciones Push</Text>
                         </View>
                         <Switch
                             value={notifications}
-                            onValueChange={setNotifications}
-                            trackColor={{ false: '#e0e0e0', true: Colors.light.accent }}
-                            thumbColor={notifications ? Colors.light.primary : '#f4f3f4'}
+                            onValueChange={handleToggleNotifications}
+                            trackColor={{ false: Colors[activeTheme].border, true: Colors[activeTheme].accent }}
+                            thumbColor={notifications ? Colors[activeTheme].primary : Colors[activeTheme].icon}
                         />
                     </View>
 
@@ -191,56 +180,20 @@ export default function SettingsScreen() {
 
                     <View style={styles.row}>
                         <View style={styles.rowIcon}>
-                            <Ionicons name="moon-outline" size={20} color={Colors.light.primary} />
+                            <Ionicons name="moon-outline" size={20} color={Colors[activeTheme].primary} />
                         </View>
                         <View style={styles.rowTextContainer}>
                             <Text style={styles.rowTitle}>Modo Oscuro</Text>
                         </View>
                         <Switch
-                            value={darkMode}
-                            onValueChange={setDarkMode}
-                            trackColor={{ false: '#e0e0e0', true: Colors.light.accent }}
-                            thumbColor={darkMode ? Colors.light.primary : '#f4f3f4'}
+                            value={activeTheme === 'dark'}
+                            onValueChange={(val) => setThemeMode(val ? 'dark' : 'light')}
+                            trackColor={{ false: Colors[activeTheme].border, true: Colors[activeTheme].accent }}
+                            thumbColor={activeTheme === 'dark' ? Colors[activeTheme].primary : Colors[activeTheme].icon}
                         />
                     </View>
                 </View>
             </View>
-
-            <View style={styles.section}>
-                <Text style={styles.sectionTitle}>BULDERLAND INFO</Text>
-
-                <View style={styles.card}>
-                    <TouchableOpacity style={styles.row}>
-                        <View style={styles.rowIcon}>
-                            <Ionicons name="card-outline" size={20} color={Colors.light.primary} />
-                        </View>
-                        <View style={styles.rowTextContainer}>
-                            <Text style={styles.rowTitle}>Mi Tarifa y Bonos</Text>
-                        </View>
-                        <Ionicons name="chevron-forward" size={18} color="#ccc" />
-                    </TouchableOpacity>
-
-                    <View style={styles.divider} />
-
-                    <TouchableOpacity style={styles.row}>
-                        <View style={styles.rowIcon}>
-                            <Ionicons name="document-text-outline" size={20} color={Colors.light.primary} />
-                        </View>
-                        <View style={styles.rowTextContainer}>
-                            <Text style={styles.rowTitle}>Términos y Privacidad</Text>
-                        </View>
-                        <Ionicons name="chevron-forward" size={18} color="#ccc" />
-                    </TouchableOpacity>
-                </View>
-            </View>
-
-            <TouchableOpacity style={styles.logoutButton} onPress={async () => {
-                await logout();
-                router.replace('/login');
-            }}>
-                <Ionicons name="log-out-outline" size={20} color="#fff" />
-                <Text style={styles.logoutText}>CERRAR SESIÓN</Text>
-            </TouchableOpacity>
 
             <TouchableOpacity style={styles.deleteButton} onPress={handleDeleteAccount}>
                 <Text style={styles.deleteButtonText}>BORRAR MI PERFIL</Text>
@@ -253,52 +206,19 @@ export default function SettingsScreen() {
                         <View style={styles.modalHeader}>
                             <Text style={styles.modalTitle}>{getFieldTitle()}</Text>
                             <TouchableOpacity onPress={() => setModalVisible(false)}>
-                                <Ionicons name="close" size={24} color="#2D3748" />
+                                <Ionicons name="close" size={24} color={Colors[activeTheme].text} />
                             </TouchableOpacity>
                         </View>
 
-                        {editField === 'password' && (
-                            <View style={styles.passwordInputContainer}>
-                                <TextInput
-                                    style={[styles.modalInput, { marginBottom: 0, flex: 1, borderRightWidth: 0, borderTopRightRadius: 0, borderBottomRightRadius: 0 }]}
-                                    value={oldPasswordValue}
-                                    onChangeText={setOldPasswordValue}
-                                    placeholder="Contraseña actual"
-                                    secureTextEntry={!showOldPassword}
-                                    autoCapitalize="none"
-                                    autoCorrect={false}
-                                />
-                                <TouchableOpacity
-                                    style={styles.eyeBtn}
-                                    onPress={() => setShowOldPassword(!showOldPassword)}
-                                >
-                                    <Ionicons name={showOldPassword ? "eye-off-outline" : "eye-outline"} size={22} color="#718096" />
-                                </TouchableOpacity>
-                            </View>
-                        )}
-
-                        <View style={editField === 'password' ? styles.passwordInputContainer : null}>
-                            <TextInput
-                                style={[
-                                    styles.modalInput,
-                                    editField === 'password' ? { marginBottom: 0, flex: 1, borderRightWidth: 0, borderTopRightRadius: 0, borderBottomRightRadius: 0 } : null
-                                ]}
-                                value={editValue}
-                                onChangeText={setEditValue}
-                                placeholder={editField === 'password' ? 'Nueva contraseña' : `Ingresa tu ${editField}`}
-                                secureTextEntry={editField === 'password' ? !showNewPassword : false}
-                                autoCapitalize="none"
-                                autoCorrect={false}
-                            />
-                            {editField === 'password' && (
-                                <TouchableOpacity
-                                    style={styles.eyeBtn}
-                                    onPress={() => setShowNewPassword(!showNewPassword)}
-                                >
-                                    <Ionicons name={showNewPassword ? "eye-off-outline" : "eye-outline"} size={22} color="#718096" />
-                                </TouchableOpacity>
-                            )}
-                        </View>
+                        <TextInput
+                            style={styles.modalInput}
+                            value={editValue}
+                            onChangeText={setEditValue}
+                            placeholder={`Ingresa tu ${editField}`}
+                            placeholderTextColor={Colors[activeTheme].icon}
+                            autoCapitalize={editField === 'email' ? 'none' : 'words'}
+                            autoCorrect={false}
+                        />
 
                         <TouchableOpacity style={styles.modalButton} onPress={handleUpdate} disabled={isSubmitting}>
                             {isSubmitting ? (
@@ -310,20 +230,27 @@ export default function SettingsScreen() {
                     </View>
                 </View>
             </Modal>
+
+            <ChangePasswordModal
+                visible={passwordModalVisible}
+                onClose={() => setPasswordModalVisible(false)}
+                userId={getUserId(user) || ''}
+                theme={activeTheme}
+            />
         </ScrollView>
     );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (theme: 'light' | 'dark') => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F5F7FA',
+        backgroundColor: Colors[theme].surface,
     },
     content: {
         paddingBottom: 40,
     },
     header: {
-        backgroundColor: Colors.light.primary,
+        backgroundColor: Colors[theme].primary,
         paddingTop: 60,
         paddingBottom: 30,
         paddingHorizontal: 20,
@@ -331,7 +258,7 @@ const styles = StyleSheet.create({
         borderBottomRightRadius: 30,
         flexDirection: 'row',
         alignItems: 'center',
-        shadowColor: Colors.light.primary,
+        shadowColor: Colors[theme].primary,
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.3,
         shadowRadius: 10,
@@ -356,13 +283,13 @@ const styles = StyleSheet.create({
     sectionTitle: {
         fontSize: 13,
         fontWeight: '800',
-        color: '#8A94A6',
+        color: Colors[theme].icon,
         marginBottom: 8,
         marginLeft: 4,
         letterSpacing: 1.2,
     },
     card: {
-        backgroundColor: '#fff',
+        backgroundColor: Colors[theme].background,
         borderRadius: 20,
         padding: 6,
         shadowColor: '#000',
@@ -380,7 +307,7 @@ const styles = StyleSheet.create({
         width: 40,
         height: 40,
         borderRadius: 12,
-        backgroundColor: 'rgba(0, 132, 201, 0.1)',
+        backgroundColor: theme === 'dark' ? 'rgba(0, 132, 201, 0.2)' : 'rgba(0, 132, 201, 0.1)',
         justifyContent: 'center',
         alignItems: 'center',
         marginRight: 15,
@@ -391,44 +318,22 @@ const styles = StyleSheet.create({
     rowTitle: {
         fontSize: 16,
         fontWeight: '600',
-        color: '#2D3748',
+        color: Colors[theme].text,
     },
     rowSubtitle: {
         fontSize: 13,
-        color: '#718096',
+        color: Colors[theme].icon,
         marginTop: 2,
     },
     divider: {
         height: 1,
-        backgroundColor: '#F0F2F5',
+        backgroundColor: Colors[theme].border,
         marginLeft: 70,
         marginRight: 16,
     },
-    logoutButton: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#E53E3E',
-        marginTop: 40,
-        marginHorizontal: 20,
-        paddingVertical: 16,
-        borderRadius: 16,
-        shadowColor: '#E53E3E',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.2,
-        shadowRadius: 8,
-        elevation: 4,
-    },
-    logoutText: {
-        color: '#fff',
-        fontSize: 16,
-        fontWeight: '700',
-        marginLeft: 8,
-        letterSpacing: 1,
-    },
     versionText: {
         textAlign: 'center',
-        color: '#A0AEC0',
+        color: Colors[theme].icon,
         fontSize: 12,
         marginTop: 24,
         fontWeight: '500',
@@ -441,7 +346,7 @@ const styles = StyleSheet.create({
     },
     modalContent: {
         width: '85%',
-        backgroundColor: '#fff',
+        backgroundColor: Colors[theme].background,
         borderRadius: 20,
         padding: 24,
         shadowColor: '#000',
@@ -459,20 +364,20 @@ const styles = StyleSheet.create({
     modalTitle: {
         fontSize: 18,
         fontWeight: '700',
-        color: '#2D3748',
+        color: Colors[theme].text,
     },
     modalInput: {
-        backgroundColor: '#F5F7FA',
+        backgroundColor: Colors[theme].surface,
         borderRadius: 12,
         padding: 16,
         fontSize: 16,
-        color: '#2D3748',
+        color: Colors[theme].text,
         marginBottom: 24,
         borderWidth: 1,
-        borderColor: '#E2E8F0',
+        borderColor: Colors[theme].border,
     },
     modalButton: {
-        backgroundColor: Colors.light.primary,
+        backgroundColor: Colors[theme].primary,
         borderRadius: 12,
         paddingVertical: 16,
         alignItems: 'center',
@@ -489,10 +394,10 @@ const styles = StyleSheet.create({
         marginBottom: 20,
     },
     eyeBtn: {
-        height: 54, // Match modalInput height
-        backgroundColor: '#F5F7FA',
+        height: 54,
+        backgroundColor: Colors[theme].surface,
         borderWidth: 1,
-        borderColor: '#E2E8F0',
+        borderColor: Colors[theme].border,
         borderLeftWidth: 0,
         borderTopRightRadius: 12,
         borderBottomRightRadius: 12,
@@ -501,7 +406,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     deleteButton: {
-        marginTop: 15,
+        marginTop: 40,
         alignItems: 'center',
         paddingVertical: 10,
     },

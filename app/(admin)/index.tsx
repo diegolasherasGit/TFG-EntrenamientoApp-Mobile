@@ -1,33 +1,54 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Colors } from '../../constants/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../src/context/AuthContext';
+import { useAppTheme } from '../../src/context/ThemeContext';
 
 export default function AdminDashboard() {
     const router = useRouter();
     const { logout, user } = useAuth();
+    const { activeTheme } = useAppTheme();
+    const styles = getStyles(activeTheme);
 
     return (
-        <View style={styles.container}>
+        <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
             <View style={styles.header}>
-                <Ionicons name="shield-checkmark" size={60} color={Colors.light.primary} />
+                <Ionicons name="shield-checkmark" size={60} color={Colors[activeTheme].primary} />
                 <Text style={styles.title}>Panel de Administrador</Text>
                 <Text style={styles.subtitle}>Hola, {user?.name || 'Admin'}</Text>
             </View>
 
             <View style={styles.menu}>
                 <TouchableOpacity style={styles.card} onPress={() => router.push('/(admin)/create')}>
-                    <Ionicons name="person-add" size={40} color={Colors.light.primary} />
+                    <Ionicons name="person-add" size={40} color={Colors[activeTheme].primary} />
                     <Text style={styles.cardTitle}>Crear Roles</Text>
                     <Text style={styles.cardDesc}>Registra a nuevos Entrenadores o Administradores</Text>
                 </TouchableOpacity>
 
+                <TouchableOpacity style={styles.card} onPress={() => router.push('/(admin)/technique')}>
+                    <Ionicons name="videocam" size={40} color={Colors[activeTheme].primary} />
+                    <Text style={styles.cardTitle}>Técnica de Ejercicios</Text>
+                    <Text style={styles.cardDesc}>Gestiona la biblioteca de videos explicativos</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.card} onPress={() => router.push('/(admin)/stats')}>
+                    <Ionicons name="stats-chart" size={40} color={Colors[activeTheme].primary} />
+                    <Text style={styles.cardTitle}>Estadísticas</Text>
+                    <Text style={styles.cardDesc}>Usuarios, actividad y salud de la plataforma</Text>
+                </TouchableOpacity>
+
                 <TouchableOpacity style={styles.card} onPress={() => router.push('/(admin)/restore')}>
-                    <Ionicons name="refresh-circle" size={40} color={Colors.light.primary} />
+                    <Ionicons name="refresh-circle" size={40} color={Colors[activeTheme].primary} />
                     <Text style={styles.cardTitle}>Restaurar Usuario</Text>
                     <Text style={styles.cardDesc}>Reactiva una cuenta que había sido eliminada</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.card} onPress={() => router.push('/(admin)/profile')}>
+                    <Ionicons name="person-circle" size={40} color={Colors[activeTheme].primary} />
+                    <Text style={styles.cardTitle}>Mi Perfil</Text>
+                    <Text style={styles.cardDesc}>Edita tu foto, nombre y ajustes</Text>
                 </TouchableOpacity>
             </View>
 
@@ -38,19 +59,19 @@ export default function AdminDashboard() {
                 <Ionicons name="log-out-outline" size={24} color="#fff" />
                 <Text style={styles.logoutText}>Cerrar Sesión</Text>
             </TouchableOpacity>
-        </View>
+        </ScrollView>
     );
 }
 
-const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: Colors.light.background, padding: 20 },
+const getStyles = (theme: 'light' | 'dark') => StyleSheet.create({
+    container: { flex: 1, backgroundColor: Colors[theme].background, padding: 20 },
     header: { alignItems: 'center', marginVertical: 40 },
-    title: { fontSize: 24, fontWeight: 'bold', color: Colors.light.text, marginTop: 10 },
-    subtitle: { fontSize: 16, color: Colors.light.icon, marginTop: 5 },
+    title: { fontSize: 24, fontWeight: 'bold', color: Colors[theme].text, marginTop: 10 },
+    subtitle: { fontSize: 16, color: Colors[theme].icon, marginTop: 5 },
     menu: { flex: 1, gap: 20 },
-    card: { backgroundColor: Colors.light.surface, padding: 20, borderRadius: 16, alignItems: 'center', elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 8 },
-    cardTitle: { fontSize: 20, fontWeight: '600', color: Colors.light.text, marginTop: 10 },
-    cardDesc: { fontSize: 14, color: Colors.light.icon, textAlign: 'center', marginTop: 5 },
+    card: { backgroundColor: Colors[theme].surface, padding: 20, borderRadius: 16, alignItems: 'center', elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 8 },
+    cardTitle: { fontSize: 20, fontWeight: '600', color: Colors[theme].text, marginTop: 10 },
+    cardDesc: { fontSize: 14, color: Colors[theme].icon, textAlign: 'center', marginTop: 5 },
     logoutButton: { backgroundColor: '#f44336', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 16, borderRadius: 12, marginBottom: 20 },
     logoutText: { color: '#fff', fontSize: 18, fontWeight: 'bold', marginLeft: 10 }
 });

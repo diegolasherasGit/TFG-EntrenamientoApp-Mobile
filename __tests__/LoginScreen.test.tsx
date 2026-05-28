@@ -70,6 +70,33 @@ describe('LoginScreen', () => {
         });
     });
 
+    it('Muestra flujo de recuperar contraseña', async () => {
+        (api.post as jest.Mock).mockResolvedValueOnce({
+            data: { message: 'Si el correo está registrado, recibirás un código.' },
+        });
+
+        render(
+            <AuthProvider>
+                <LoginScreen />
+            </AuthProvider>
+        );
+
+        fireEvent.press(screen.getByTestId('forgot-password-link'));
+
+        await waitFor(() => {
+            expect(screen.getByText('Recuperar contraseña')).toBeTruthy();
+        });
+
+        fireEvent.changeText(screen.getByTestId('forgot-email-input'), 'user@test.com');
+        fireEvent.press(screen.getByTestId('forgot-password-send'));
+
+        await waitFor(() => {
+            expect(api.post).toHaveBeenCalledWith('/users/forgot-password', { email: 'user@test.com' });
+            expect(screen.getByTestId('reset-password-title')).toBeTruthy();
+            expect(screen.getByTestId('reset-code-input')).toBeTruthy();
+        });
+    });
+
     it('Cambia entre Login y Registro al pulsar el botón correspondiente', () => {
         render(
             <AuthProvider>
@@ -173,5 +200,68 @@ describe('LoginScreen', () => {
         await waitFor(() => {
             expect(screen.getByText('El usuario ya existe')).toBeTruthy();
         });
+    });
+
+    it('Muestra el campo de verificación OTP al registrarse exitosamente', async () => {
+        (api.post as jest.Mock).mockResolvedValueOnce({
+            status: 201,
+            data: { requireVerification: true }
+        });
+
+        render(
+            <AuthProvider>
+                <LoginScreen />
+            </AuthProvider>
+        );
+
+        fireEvent.press(screen.getByText('REGISTRARSE'));
+        fireEvent.changeText(screen.getByPlaceholderText('Ej. Juan Pérez'), 'Juan');
+        fireEvent.changeText(screen.getByPlaceholderText('atleta@bulderland.com'), 'test@test.com');
+        fireEvent.changeText(screen.getByPlaceholderText('••••••••'), 'Password123');
+
+        fireEvent.press(screen.getByText('CREAR CUENTA'));
+
+        await waitFor(() => {
+            expect(screen.getByText('Código de Verificación')).toBeTruthy();
+        });
+    });
+
+    it('Llama a verify-email tras meter código OTP', async () => {
+        // mock register
+        (api.post as jest.Mock).mockResolvedValueOnce({
+            status: 201,
+            data: { requireVerification: true }
+        });
+
+        render(
+            <AuthProvider>
+                <LoginScreen />
+            </AuthProvider>
+        );
+
+        fireEvent.press(screen.getByText('REGISTRARSE'));
+        fireEvent.changeText(screen.getByPlaceholderText('Ej. Juan Pérez'), 'Juan');
+        fireEvent.changeText(screen.getByPlaceholderText('atleta@bulderland.com'), 'test@test.com');
+        fireEvent.changeText(screen.getByPlaceholderText('••••••••'), 'Password123');
+        fireEvent.press(screen.getByText('CREAR CUENTA'));
+
+        await waitFor(() => {
+            expect(screen.getByText('Código de Verificación')).toBeTruthy();
+        });
+
+        // mock verify
+        (api.post as jest.Mock).mockResolvedValueOnce({
+            data: { token: 'fake-token', user: { name: 'Juan' } }
+        });
+
+        fireEvent.changeText(screen.getByPlaceholderText('123456'), '123456');
+        fireEvent.press(screen.getByText('VERIFICAR'));
+
+        await waitFor(() => {
+            expect(api.post).toHaveBeenCalledWith('/users/verify-email', expect.objectContaining({
+                email: 'test@test.com',
+                code: '123456',
+            }));
+        }, { timeout: 3000 });
     });
 });

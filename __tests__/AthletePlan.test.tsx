@@ -39,7 +39,9 @@ describe('AthletePlanScreen', () => {
     it('Debería renderizar la lista de compañeros inscritos', async () => {
         (api.get as jest.Mock).mockImplementation((url: string) => {
             if (url.includes('/training/plans/')) return Promise.resolve({ data: { plan: mockPlan } });
-            if (url.includes('/training/workouts/plan/')) return Promise.resolve({ data: mockWorkouts });
+            if (url.includes('/training/workouts/plan/')) {
+                return Promise.resolve({ data: { workouts: mockWorkouts, total: 1, count: 1 } });
+            }
             return Promise.reject(new Error('Not found'));
         });
 
@@ -57,7 +59,9 @@ describe('AthletePlanScreen', () => {
     it('Debería renderizar las sesiones del plan', async () => {
         (api.get as jest.Mock).mockImplementation((url: string) => {
             if (url.includes('/training/plans/')) return Promise.resolve({ data: { plan: mockPlan } });
-            if (url.includes('/training/workouts/plan/')) return Promise.resolve({ data: mockWorkouts });
+            if (url.includes('/training/workouts/plan/')) {
+                return Promise.resolve({ data: { workouts: mockWorkouts, total: 1, count: 1 } });
+            }
             return Promise.reject(new Error('Not found'));
         });
 

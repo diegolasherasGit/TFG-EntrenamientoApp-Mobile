@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, waitFor, fireEvent } from '@testing-library/react-native';
-import CoachWorkoutScreen from '../app/(coach)/workout/[id]';
+import CoachWorkoutScreen from '../app/coach/workout/[id]';
 import { AuthProvider } from '../src/context/AuthContext';
 import { useLocalSearchParams } from 'expo-router';
 import api from '../src/api/axiosConfig';
@@ -44,7 +44,7 @@ describe('CoachWorkoutScreen', () => {
 
         await waitFor(() => {
             expect(getByText('Sesión Fuerza')).toBeTruthy();
-            expect(getByText('1 ejercicios')).toBeTruthy();
+            expect(getByText('1 ejercicios • 60 min')).toBeTruthy();
             expect(getByText('Sentadillas')).toBeTruthy();
             expect(getByText('4 series x 10 reps | Carga: 60kg')).toBeTruthy();
         });
@@ -126,5 +126,48 @@ describe('CoachWorkoutScreen', () => {
         });
 
         spyAlert.mockRestore();
+    });
+
+    it('Permite editar un ejercicio', async () => {
+        const mockWorkout = {
+            _id: 'workout123',
+            name: 'Sesión Fuerza',
+            exercises: [
+                { name: 'Sentadillas', sets: 4, reps: 10, load: '60kg' }
+            ]
+        };
+
+        (api.get as jest.Mock).mockResolvedValue({ data: mockWorkout });
+        (api.put as jest.Mock).mockResolvedValue({ data: { workout: { ...mockWorkout, exercises: [{ name: 'Sentadillas Editado', sets: 4, reps: 10, load: '60kg' }] } } });
+
+        const { getByTestId, getByText, getAllByDisplayValue } = render(
+            <AuthProvider>
+                <CoachWorkoutScreen />
+            </AuthProvider>
+        );
+
+        await waitFor(() => {
+            expect(getByTestId('edit-exercise-0')).toBeTruthy();
+        });
+
+        fireEvent.press(getByTestId('edit-exercise-0'));
+
+        await waitFor(() => {
+            expect(getByText('Editar Ejercicio')).toBeTruthy();
+        });
+
+        const nameInput = getAllByDisplayValue('Sentadillas')[0];
+        fireEvent.changeText(nameInput, 'Sentadillas Editado');
+
+        // Simulamos el texto del botón que cambiará a Actualizar
+        fireEvent.press(getByText('Actualizar Ejercicio'));
+
+        await waitFor(() => {
+            expect(api.put).toHaveBeenCalledWith('/training/workouts/workout123', expect.objectContaining({
+                exercises: expect.arrayContaining([
+                    expect.objectContaining({ name: 'Sentadillas Editado' })
+                ])
+            }));
+        });
     });
 });

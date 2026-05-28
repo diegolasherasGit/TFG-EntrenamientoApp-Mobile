@@ -18,7 +18,7 @@ const TestComponent = () => {
         <>
             <Text>{token ? `Token: ${token}` : 'No token'}</Text>
             <Text>{user ? `User: ${user.name}` : 'No user'}</Text>
-            <Button title="Login" testID="login-button" onPress={() => login('test-token', { name: 'Diego' })} />
+            <Button title="Login" testID="login-button" onPress={() => login('test-token', { id: 'user-1', name: 'Diego', email: 'diego@test.com', role: 'athlete' })} />
             <Button title="Logout" testID="logout-button" onPress={() => logout()} />
         </>
     );
@@ -32,7 +32,7 @@ describe('AuthContext', () => {
     it('Carga datos desde SecureStore al inicializarse', async () => {
         (SecureStore.getItemAsync as jest.Mock).mockImplementation((key) => {
             if (key === 'userToken') return Promise.resolve('stored-token');
-            if (key === 'userData') return Promise.resolve(JSON.stringify({ name: 'Admin' }));
+            if (key === 'userData') return Promise.resolve(JSON.stringify({ id: 'admin-1', name: 'Admin', email: 'admin@test.com', role: 'admin' }));
             return Promise.resolve(null);
         });
 

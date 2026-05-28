@@ -106,7 +106,7 @@ describe('Calendar Screen', () => {
 
         fireEvent.press(getByText('Testing Press'));
 
-        expect(pushMock).toHaveBeenCalledWith('/(coach)/workout/work-coach');
+        expect(pushMock).toHaveBeenCalledWith('/coach/workout/work-coach');
     });
 
     it('Navega a la ruta de "athlete" al pulsar en la sesión siendo atleta', async () => {

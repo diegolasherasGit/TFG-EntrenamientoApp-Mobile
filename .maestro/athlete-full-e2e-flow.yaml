@@ -1,0 +1,128 @@
+appId: com.diego.tfgbulderland
+---
+- clearState
+
+- launchApp:
+    clearState: true
+
+- runFlow:
+    file: subflows/login-athlete.yaml
+
+# --- 1. Dashboard (Panel del atleta) ---
+- extendedWaitUntil:
+    visible: "Resumen de tu actividad"
+    timeout: 15000
+
+- assertVisible: "Hola, Laura García 👋"
+- assertVisible: "Progreso semanal"
+
+# --- 2. Iniciar sesión de entrenamiento ---
+- tapOn:
+    id: "athlete-next-workout"
+
+- extendedWaitUntil:
+    visible: "Sesión de hoy - Fuerza"
+    timeout: 10000
+
+- assertVisible: "Completa los ejercicios y ajusta los valores reales logrados."
+
+# Completar ejercicios
+- assertVisible: "Sentadillas"
+- tapOn:
+    id: "toggle-exercise-0"
+
+# Añadir notas generales del entrenamiento
+- inputText: "Me he sentido con mucha energía. He subido la carga en las sentadillas."
+- hideKeyboard
+
+# Finalizar Entrenamiento
+- tapOn:
+    id: "submit-workout-btn"
+
+- extendedWaitUntil:
+    visible: "Finalizar"
+    timeout: 5000
+
+- tapOn: "Finalizar"
+
+# Esperar mensaje de éxito
+- extendedWaitUntil:
+    visible: "¡Excelente!"
+    timeout: 10000
+
+- tapOn: "Ok"
+
+# Vuelve al plan (o dashboard dependiendo de la navegación)
+- extendedWaitUntil:
+    visible: "Plan Fuerza Básica"
+    timeout: 15000
+
+- back
+
+# --- 3. Calendario ---
+- tapOn: "Panel"
+- extendedWaitUntil:
+    visible: "Resumen de tu actividad"
+    timeout: 10000
+
+- tapOn: "Ver calendario"
+- extendedWaitUntil:
+    visible: "Sesión de hoy - Fuerza"
+    timeout: 10000
+
+- tapOn: "Sesión de hoy - Fuerza"
+- extendedWaitUntil:
+    visible: "Sesión de hoy - Fuerza"
+    timeout: 10000
+
+- back
+- back
+
+# --- 4. Estadísticas del atleta ---
+- tapOn: "Estadísticas"
+- extendedWaitUntil:
+    visible: "Tu progreso"
+    timeout: 15000
+
+# Verificamos algunos títulos que deberian estar
+- assertVisible: "Sesiones hechas"
+- scroll
+
+# --- 5. Perfil ---
+- tapOn: "Perfil"
+- extendedWaitUntil:
+    visible: "Laura García"
+    timeout: 10000
+
+- assertVisible: "Atleta"
+
+# --- 5a. Videoteca de técnica ---
+- tapOn:
+    id: "profile-technique"
+- extendedWaitUntil:
+    visible: "Videoteca de técnica"
+    timeout: 10000
+- back
+
+# --- 5b. Ajustes ---
+- tapOn:
+    id: "profile-settings"
+- extendedWaitUntil:
+    visible: "Ajustes de cuenta"
+    timeout: 10000
+- back
+
+# --- 6. Cerrar Sesión ---
+- tapOn: "Perfil"
+- extendedWaitUntil:
+    visible: "Laura García"
+    timeout: 10000
+
+- scroll
+- tapOn:
+    id: "profile-logout"
+
+- extendedWaitUntil:
+    visible:
+      id: "login-screen"
+    timeout: 15000

@@ -6,6 +6,7 @@ Aplicación móvil multiplataforma desarrollada con **Expo** y **React Native** 
 - **Navegación por Roles**: Interfaces diferenciadas para Atletas, Entrenadores y Administradores.
 - **Seguridad Integrada**: Gestión de sesión mediante JWT almacenado de forma segura en el dispositivo.
 - **Calendario de Entrenamiento**: Visualización de sesiones programadas.
+- **Chat en Tiempo Real**: Comunicación instantánea entre atletas y entrenadores por plan usando WebSockets.
 - **Sincronización en Tiempo Real**: Comunicación con el Backend mediante Axios con interceptores de seguridad automáticos.
 
 ## 🛠️ Tecnologías
@@ -13,6 +14,7 @@ Aplicación móvil multiplataforma desarrollada con **Expo** y **React Native** 
 - **Expo Router**: Navegación basada en archivos.
 - **TypeScript**: Tipado estático para mayor robustez.
 - **SecureStore**: Almacenamiento cifrado de tokens de sesión.
+- **Socket.io Client**: Conexión bidireccional y en tiempo real para el chat integrado.
 - **Axios**: Cliente HTTP configurado con interceptores para inyección de JWT.
 
 ---
@@ -29,9 +31,9 @@ npm install
 ```
 
 ### 3. Configuración de la API
-Edita el archivo `src/api/axiosConfig.ts` para apuntar a la IP de tu servidor backend:
-```typescript
-const API_URL = 'http://TU_IP_LOCAL:3000/api';
+Copia `.env.example` a `.env` y ajusta `EXPO_PUBLIC_API_URL` (IP local en dispositivo físico, `10.0.2.2` en emulador Android):
+```bash
+cp .env.example .env
 ```
 
 ### 4. Ejecución
@@ -47,15 +49,28 @@ npx expo start
 ## 📂 Estructura de Navegación
 La app utiliza grupos de rutas para separar responsabilidades:
 - `(admin)`: Panel de control para administradores.
-- `(coach)`: Herramientas de planificación para entrenadores.
+- `coach/`: Detalle de planes y sesiones para entrenadores (desde la pestaña Mis Planes).
 - `(tabs)`: Interfaz principal para atletas (Calendario, Perfil, Workouts).
 - `(auth)`: Flujo de Login y Registro.
 
 ---
 
 ## 🧪 Tests
-Para ejecutar la suite de pruebas:
+Para ejecutar la suite de pruebas unitarias:
 ```bash
-npm test
+pnpm test
 ```
-Los tests cubren el contexto de autenticación, pantallas principales y lógica de negocio.
+
+### E2E con Maestro
+1. Backend en marcha y seed Maestro cargado:
+   ```bash
+   cd ../TFG-EntrenamientoApp-Backend && pnpm run seed:maestro
+   ```
+2. App instalada en emulador/dispositivo (`pnpm run android`).
+3. Ejecutar flujos:
+   ```bash
+   pnpm run maestro:e2e    # seed + todos los flujos
+   pnpm run maestro:athlete
+   ```
+
+Documentación completa en [.maestro/README.md](.maestro/README.md).

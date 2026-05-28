@@ -89,7 +89,7 @@ describe('Athlete Workouts Exploration Screen', () => {
 
         (api.get as jest.Mock)
             .mockResolvedValueOnce(mockMyPlans)
-            .mockResolvedValueOnce(mockPublicPlans);
+            .mockResolvedValue(mockPublicPlans);
 
         const spyAlert = jest.spyOn(Alert, 'alert');
         (api.post as jest.Mock).mockResolvedValueOnce({ data: { message: 'ok' } });
