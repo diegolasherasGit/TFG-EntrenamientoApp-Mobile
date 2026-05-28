@@ -1,0 +1,22 @@
+# Maestro carga este archivo desde la raíz del proyecto móvil.
+# Misma configuración que .maestro/config.yaml
+appId: com.diego.tfgbulderland
+
+env:
+  PASSWORD: password123
+  ATHLETE_EMAIL: atleta.demo@bulderland.com
+  COACH_EMAIL: coach.demo@bulderland.com
+  ADMIN_EMAIL: admin@test.com
+  DELETED_USER_ID: "666666666666666666666664"
+  PLAN_NAME: Plan Fuerza Básica
+  EXPLORE_PLAN_NAME: Plan Exploración Voluntarios
+  TODAY_WORKOUT: Sesión de hoy - Fuerza
+  TOMORROW_WORKOUT: Sesión mañana - Resistencia
+  COMPLETED_WORKOUT: Sesión completada - Escalada
+  FRIDAY_WORKOUT: Sesión viernes - Bloques
+  NOTIFICATION_TITLE: Nuevo plan asignado
+  NEW_PLAN_NAME: Plan Maestro E2E
+  NEW_PLAN_START: "2026-07-01"
+  NEW_PLAN_END: "2026-12-31"
+  E2E_COACH_NAME: Entrenador E2E
+  E2E_COACH_EMAIL: coach.e2e@bulderland.com
