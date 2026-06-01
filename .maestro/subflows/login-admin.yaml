@@ -1,0 +1,22 @@
+# Subflow: Login como Administrador
+# Credenciales: admin@test.com / password123
+
+- extendedWaitUntil:
+    visible:
+      id: "login-screen"
+    timeout: 15000
+
+- tapOn:
+    id: "login-email-input"
+- clearText
+- inputText: "admin@test.com"
+- hideKeyboard
+
+- tapOn:
+    id: "login-password-input"
+- clearText
+- inputText: "password123"
+- hideKeyboard
+
+- tapOn:
+    id: "login-submit-btn"

@@ -1,0 +1,22 @@
+# Subflow: Login como Coach
+# Credenciales: coach.demo@bulderland.com / password123
+
+- extendedWaitUntil:
+    visible:
+      id: "login-screen"
+    timeout: 15000
+
+- tapOn:
+    id: "login-email-input"
+- clearText
+- inputText: "coach.demo@bulderland.com"
+- hideKeyboard
+
+- tapOn:
+    id: "login-password-input"
+- clearText
+- inputText: "password123"
+- hideKeyboard
+
+- tapOn:
+    id: "login-submit-btn"
