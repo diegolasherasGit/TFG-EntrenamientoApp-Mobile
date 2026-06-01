@@ -1,3 +1,5 @@
+appId: com.diego.tfgbulderland
+---
 # Subflow: Login como Atleta
 # Credenciales: atleta.demo@bulderland.com / password123
 
@@ -7,16 +9,14 @@
     timeout: 15000
 
 - tapOn:
-    id: "login-email-input"
-- clearText
+    id: "email-input"
 - inputText: "atleta.demo@bulderland.com"
 - hideKeyboard
 
 - tapOn:
-    id: "login-password-input"
-- clearText
+    id: "password-input"
 - inputText: "password123"
 - hideKeyboard
 
 - tapOn:
-    id: "login-submit-btn"
+    id: "login-button"
