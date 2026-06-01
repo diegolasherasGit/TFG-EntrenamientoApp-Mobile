@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, waitFor } from '@testing-library/react-native';
 import StatsPanel from '../src/components/stats/StatsPanel';
-import { AuthProvider } from '../src/context/AuthContext';
+import { useAuth } from '../src/context/AuthContext';
 import api from '../src/api/axiosConfig';
 
 jest.mock('../src/api/axiosConfig', () => ({
@@ -13,12 +13,21 @@ jest.mock('@expo/vector-icons', () => ({
   Ionicons: () => 'Icon',
 }));
 
+jest.mock('../src/context/AuthContext', () => ({
+  useAuth: jest.fn(),
+  AuthProvider: ({ children }: any) => children,
+}));
+
 describe('StatsPanel', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
   it('muestra estadísticas de atleta con gráficos', async () => {
+    (useAuth as jest.Mock).mockReturnValue({
+      user: { id: 'athlete-123', role: 'athlete' }
+    });
+
     (api.get as jest.Mock).mockResolvedValue({
       data: {
         role: 'athlete',
@@ -42,11 +51,7 @@ describe('StatsPanel', () => {
       },
     });
 
-    const { getByText } = render(
-      <AuthProvider>
-        <StatsPanel />
-      </AuthProvider>
-    );
+    const { getByText } = render(<StatsPanel />);
 
     await waitFor(() => {
       expect(getByText('Tu progreso')).toBeTruthy();
@@ -58,6 +63,10 @@ describe('StatsPanel', () => {
   });
 
   it('muestra estadísticas de coach orientadas al equipo', async () => {
+    (useAuth as jest.Mock).mockReturnValue({
+      user: { id: 'coach-123', role: 'coach' }
+    });
+
     (api.get as jest.Mock).mockResolvedValue({
       data: {
         role: 'coach',
@@ -79,11 +88,7 @@ describe('StatsPanel', () => {
       },
     });
 
-    const { getByText } = render(
-      <AuthProvider>
-        <StatsPanel />
-      </AuthProvider>
-    );
+    const { getByText } = render(<StatsPanel />);
 
     await waitFor(() => {
       expect(getByText('Estadísticas del entrenador')).toBeTruthy();

@@ -96,10 +96,10 @@ describe('CoachPlanWorkoutsScreen', () => {
 
         await waitFor(() => {
             expect(getByText('Nueva Sesión')).toBeTruthy();
-            expect(getByDisplayValue('Sesión 1')).toBeTruthy();
+            expect(getByTestId('create-workout-name-input')).toBeTruthy();
         });
 
-        fireEvent.changeText(getByDisplayValue('Sesión 1'), 'Día de Pierna');
+        fireEvent.changeText(getByTestId('create-workout-name-input'), 'Día de Pierna');
         fireEvent.press(getByTestId('confirm-create-workout-btn'));
 
         await waitFor(() => {

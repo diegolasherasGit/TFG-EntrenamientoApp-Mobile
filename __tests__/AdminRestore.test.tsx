@@ -6,6 +6,7 @@ import api from '../src/api/axiosConfig';
 import { Alert } from 'react-native';
 
 jest.mock('../src/api/axiosConfig', () => ({
+    get: jest.fn(),
     patch: jest.fn(),
 }));
 
@@ -22,59 +23,103 @@ jest.mock('expo-secure-store', () => ({
 jest.spyOn(Alert, 'alert').mockImplementation(() => { });
 
 describe('RestoreUser Screen', () => {
+    const mockDeletedUsers = [
+        { _id: 'user1', name: 'Juan Perez', email: 'juan@test.com', role: 'athlete' },
+        { _id: 'user2', name: 'Maria Gomez', email: 'maria@test.com', role: 'coach' }
+    ];
+
     beforeEach(() => {
         jest.clearAllMocks();
+        (api.get as jest.Mock).mockResolvedValue({ data: mockDeletedUsers });
     });
 
-    it('Valida que el ID no esté vacío', () => {
-        const { getByText } = render(
+    it('Muestra la lista de usuarios eliminados y permite iniciar la restauración', async () => {
+        const { getByText, getByTestId } = render(
             <AuthProvider>
                 <RestoreUser />
             </AuthProvider>
         );
 
-        fireEvent.press(getByText('Restaurar Usuario'));
-        expect(Alert.alert).toHaveBeenCalledWith('Error', expect.stringContaining('ID'));
+        await waitFor(() => {
+            expect(getByText('Juan Perez')).toBeTruthy();
+            expect(getByText('juan@test.com')).toBeTruthy();
+            expect(getByText('Maria Gomez')).toBeTruthy();
+        });
+
+        fireEvent.press(getByTestId('restore-user-juan@test.com'));
+        expect(Alert.alert).toHaveBeenCalledWith(
+            'Confirmar Restauración',
+            expect.stringContaining('juan@test.com'),
+            expect.any(Array)
+        );
     });
 
-    it('Llama al API de restauración correctamente', async () => {
-        (api.patch as jest.Mock).mockResolvedValue({ data: { message: 'OK' } });
+    it('Restaura al usuario correctamente tras confirmar', async () => {
+        (api.patch as jest.Mock).mockResolvedValue({ data: { message: 'Cuenta restaurada con éxito.' } });
 
-        const { getByPlaceholderText, getByText } = render(
+        const { getByTestId } = render(
             <AuthProvider>
                 <RestoreUser />
             </AuthProvider>
         );
 
-        fireEvent.changeText(getByPlaceholderText('Ej: 60d0fe4f5311236168a109ca'), '60d0fe4f5311236168a109ca');
-        fireEvent.press(getByText('Restaurar Usuario'));
+        await waitFor(() => {
+            expect(getByTestId('restore-user-juan@test.com')).toBeTruthy();
+        });
+
+        fireEvent.press(getByTestId('restore-user-juan@test.com'));
+
+        // Simular confirmación en el Alert
+        const alertCalls = (Alert.alert as jest.Mock).mock.calls;
+        const confirmCall = alertCalls.find(call => call[0] === 'Confirmar Restauración');
+        expect(confirmCall).toBeDefined();
+
+        const buttons = confirmCall[2];
+        const confirmButton = buttons.find((btn: any) => btn.text === 'Sí, Restaurar');
+        expect(confirmButton).toBeDefined();
+
+        confirmButton.onPress();
 
         await waitFor(() => {
             expect(api.patch).toHaveBeenCalledWith(
-                expect.stringContaining('60d0fe4f5311236168a109ca'),
+                '/users/profile/user1/restore',
                 expect.any(Object)
             );
         });
 
-        expect(Alert.alert).toHaveBeenCalledWith('¡Restaurado!', 'OK');
+        expect(Alert.alert).toHaveBeenCalledWith(
+            '¡Restaurado!',
+            'Cuenta restaurada con éxito.',
+            expect.any(Array)
+        );
     });
 
     it('Muestra error si la API de restauración falla', async () => {
         (api.patch as jest.Mock).mockRejectedValue({
-            response: { data: { message: 'Usuario no encontrado' } }
+            response: { data: { message: 'Error de servidor' } }
         });
 
-        const { getByPlaceholderText, getByText } = render(
+        const { getByTestId } = render(
             <AuthProvider>
                 <RestoreUser />
             </AuthProvider>
         );
 
-        fireEvent.changeText(getByPlaceholderText('Ej: 60d0fe4f5311236168a109ca'), '60d0fe4f5311236168a109ca');
-        fireEvent.press(getByText('Restaurar Usuario'));
+        await waitFor(() => {
+            expect(getByTestId('restore-user-juan@test.com')).toBeTruthy();
+        });
+
+        fireEvent.press(getByTestId('restore-user-juan@test.com'));
+
+        // Simular confirmación en el Alert
+        const alertCalls = (Alert.alert as jest.Mock).mock.calls;
+        const confirmCall = alertCalls.find(call => call[0] === 'Confirmar Restauración');
+        const buttons = confirmCall[2];
+        const confirmButton = buttons.find((btn: any) => btn.text === 'Sí, Restaurar');
+        confirmButton.onPress();
 
         await waitFor(() => {
-            expect(Alert.alert).toHaveBeenCalledWith('Error', 'Usuario no encontrado');
+            expect(Alert.alert).toHaveBeenCalledWith('Error', 'Error de servidor');
         });
     });
 });

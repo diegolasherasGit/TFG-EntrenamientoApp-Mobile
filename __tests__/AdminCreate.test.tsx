@@ -74,6 +74,6 @@ describe('CreatePrivilegedUser Screen', () => {
             }));
         });
 
-        expect(Alert.alert).toHaveBeenCalledWith('¡Éxito!', expect.any(String));
+        expect(Alert.alert).toHaveBeenCalledWith('¡Éxito!', expect.any(String), expect.any(Array));
     });
 });

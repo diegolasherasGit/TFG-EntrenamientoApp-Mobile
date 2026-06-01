@@ -6,7 +6,8 @@ import { useLocalSearchParams } from 'expo-router';
 import api from '../src/api/axiosConfig';
 
 jest.mock('expo-router', () => ({
-    useLocalSearchParams: jest.fn()
+    useLocalSearchParams: jest.fn(),
+    useRouter: () => ({ back: jest.fn(), push: jest.fn() })
 }));
 
 jest.mock('@expo/vector-icons', () => ({
