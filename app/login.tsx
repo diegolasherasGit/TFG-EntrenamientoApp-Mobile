@@ -53,7 +53,8 @@ export default function LoginScreen() {
         handleGoogleLogin(token);
       } else {
         setLoading(false);
-        setErrorMsg('No se ha podido obtener el token de Google.');
+        // Falla silenciosamente si el usuario cierra el modal sin seleccionar cuenta
+        if (__DEV__) console.warn('Google Sign-In: no se recibió idToken (posible cancelación del usuario).');
       }
     } catch (error: any) {
       setLoading(false);
