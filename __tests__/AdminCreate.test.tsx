@@ -51,6 +51,23 @@ describe('CreatePrivilegedUser Screen', () => {
         expect(adminBtn).toBeTruthy();
     });
 
+    it('Permite mostrar/ocultar la contraseña con el icono del ojo', () => {
+        const { getByTestId } = render(
+            <AuthProvider>
+                <CreatePrivilegedUser />
+            </AuthProvider>
+        );
+
+        const passwordInput = getByTestId('admin-create-password');
+        expect(passwordInput.props.secureTextEntry).toBe(true);
+
+        fireEvent.press(getByTestId('admin-create-password-toggle'));
+        expect(passwordInput.props.secureTextEntry).toBe(false);
+
+        fireEvent.press(getByTestId('admin-create-password-toggle'));
+        expect(passwordInput.props.secureTextEntry).toBe(true);
+    });
+
     it('Llama al API con los datos correctos al crear un usuario', async () => {
         (api.post as jest.Mock).mockResolvedValue({ status: 201, data: {} });
 

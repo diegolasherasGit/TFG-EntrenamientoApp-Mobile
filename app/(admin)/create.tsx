@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useToast } from '../../src/context/ToastContext';
 import { Colors } from '../../constants/theme';
 import api from '../../src/api/axiosConfig';
@@ -15,6 +16,7 @@ export default function CreatePrivilegedUser() {
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
     const [role, setRole] = useState<'admin' | 'coach'>('coach');
     const [loading, setLoading] = useState(false);
 
@@ -78,17 +80,26 @@ export default function CreatePrivilegedUser() {
 
             <View style={styles.inputContainer}>
                 <Text style={styles.label}>Contraseña</Text>
-                <TextInput
-                    testID="admin-create-password"
-                    style={styles.input}
-                    placeholder="Contraseña"
-                    placeholderTextColor={Colors.icon}
-                    value={password}
-                    onChangeText={setPassword}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    secureTextEntry
-                />
+                <View style={styles.passwordContainer}>
+                    <TextInput
+                        testID="admin-create-password"
+                        style={[styles.input, styles.passwordInput]}
+                        placeholder="Contraseña"
+                        placeholderTextColor={Colors.icon}
+                        value={password}
+                        onChangeText={setPassword}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        secureTextEntry={!showPassword}
+                    />
+                    <TouchableOpacity
+                        testID="admin-create-password-toggle"
+                        style={styles.eyeBtn}
+                        onPress={() => setShowPassword(!showPassword)}
+                    >
+                        <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={22} color={Colors.icon} />
+                    </TouchableOpacity>
+                </View>
                 <Text style={styles.hint}>Mínimo 7 caracteres, con al menos una mayúscula y un número.</Text>
             </View>
 
@@ -124,6 +135,20 @@ const styles = StyleSheet.create({
     label: { fontSize: 14, color: Colors.icon, marginBottom: 8, fontWeight: '600' },
     hint: { fontSize: 13, color: Colors.icon, marginTop: 6, lineHeight: 18 },
     input: { backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, padding: 14, borderRadius: 8, fontSize: 16, color: Colors.text },
+    passwordContainer: { flexDirection: 'row', alignItems: 'center' },
+    passwordInput: { flex: 1, borderTopRightRadius: 0, borderBottomRightRadius: 0, borderRightWidth: 0 },
+    eyeBtn: {
+        height: 50,
+        backgroundColor: Colors.surface,
+        borderWidth: 1,
+        borderColor: Colors.border,
+        borderLeftWidth: 0,
+        borderTopRightRadius: 8,
+        borderBottomRightRadius: 8,
+        paddingHorizontal: 14,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
     roleContainer: { marginBottom: 30 },
     roleButtons: { flexDirection: 'row', gap: 16 },
     roleBtn: { flex: 1, padding: 14, borderRadius: 8, borderWidth: 1, borderColor: Colors.border, alignItems: 'center' },
