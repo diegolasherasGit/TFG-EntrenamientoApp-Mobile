@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, TextInput, RefreshControl, Modal } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, TextInput, RefreshControl, Modal, ScrollView } from 'react-native';
 import { Colors } from '../../constants/theme';
 import { Ionicons } from '@expo/vector-icons';
 import api from '../../src/api/axiosConfig';
@@ -297,7 +297,11 @@ export default function ManageScreen() {
 
             {/* Filtro por rol (solo usuarios) */}
             {tab === 'users' && (
-                <View style={styles.filterRow}>
+                <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.filterRow}
+                >
                     {([['all', 'Todos'], ['athlete', 'Escaladores/as'], ['coach', 'Entrenadores'], ['pending', 'Pendientes']] as [RoleFilter, string][]).map(([value, label]) => (
                         <TouchableOpacity
                             key={value}
@@ -307,7 +311,7 @@ export default function ManageScreen() {
                             <Text style={[styles.filterChipText, roleFilter === value && styles.filterChipTextActive]}>{label}</Text>
                         </TouchableOpacity>
                     ))}
-                </View>
+                </ScrollView>
             )}
 
             {loading ? (
