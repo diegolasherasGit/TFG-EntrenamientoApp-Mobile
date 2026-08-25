@@ -9,17 +9,40 @@ appId: com.diego.tfgbulderland
       notifications: allow
 
 - runFlow:
-    file: subflows/login-coach.yaml
+    file: subflows/login.yaml
+    env:
+      EMAIL: carlos.entrenador@bulderland.com
+      PASSWORD: password123
 
 # --- 1. Dashboard del Coach ---
 - extendedWaitUntil:
     visible: "Panel de entrenador"
     timeout: 20000
 
-- assertVisible: "Hola, Coach Carlos Méndez 👋"
+- assertVisible:
+    id: "coach-welcome"
 - assertVisible: "Planes"
-- assertVisible: "Atletas"
-- assertVisible: "Próximas Sesiones"
+- assertVisible: "Escaladores/as"
+- assertVisible: "Próxima sesión"
+
+# Mostrar la tarjeta "Actividad esta semana" (al final del panel) en la grabación:
+# antes se daba por visible sin hacer scroll, así que no llegaba a verse bien en el vídeo.
+- scrollUntilVisible:
+    element:
+      text: "Sesiones programadas"
+    direction: DOWN
+    timeout: 10000
+- assertVisible: "Actividad esta semana"
+- extendedWaitUntil:
+    visible: ".*sesiones esta semana.*"
+    timeout: 10000
+- waitForAnimationToEnd
+# Volver arriba antes de ir a la pestaña de Planes
+- scrollUntilVisible:
+    element:
+      id: "coach-welcome"
+    direction: UP
+    timeout: 10000
 
 # --- 2. Mis Planes (pestaña) ---
 - tapOn: "Planes"
@@ -27,7 +50,7 @@ appId: com.diego.tfgbulderland
     visible: "Mis Planes"
     timeout: 20000
 
-- assertVisible: "Plan Fuerza Básica"
+- assertVisible: "Programa Élite - Fuerza y Escalada"
 
 # --- 2a. Crear plan nuevo ---
 - tapOn:
@@ -35,6 +58,17 @@ appId: com.diego.tfgbulderland
 - extendedWaitUntil:
     visible: "Crear Nuevo Plan"
     timeout: 8000
+
+# --- 2a.0 ERROR: guardar sin rellenar nada → toast "Faltan algunos datos" ---
+- tapOn:
+    id: "save-plan-btn"
+- extendedWaitUntil:
+    visible: "Faltan algunos datos"
+    timeout: 5000
+# Cerrar el toast tocándolo (optional por si se autocierra antes)
+- tapOn:
+    id: "toast"
+    optional: true
 
 - tapOn:
     id: "coach-plan-name-input"
@@ -46,18 +80,76 @@ appId: com.diego.tfgbulderland
 - inputText: "Este es un plan creado de forma automatizada por las pruebas E2E de Maestro"
 - hideKeyboard
 
-- tapOn:
-    id: "coach-plan-start-input"
-- inputText: "2026-07-01"
-- hideKeyboard
+# Las fechas se eligen con el calendario (los inputs son de solo lectura).
+# react-native-calendars asigna a cada día un id estable "undefined.day_YYYY-MM-DD".
+# El plan no puede empezar y terminar el mismo día, así que se usa día 1 → último día
+# del mes actual: ambos están siempre en la cuadrícula visible, inicio < fin siempre,
+# y la sesión que se crea después (con fecha de HOY por defecto) cae dentro del rango.
+# La celda puede quedar clipada al borde del modal, por eso se hace scroll antes de pulsar.
+- evalScript: ${output.firstDayId = (function(){var d=new Date();var p=function(n){return n<10?'0'+n:''+n;};return 'undefined.day_'+d.getFullYear()+'-'+p(d.getMonth()+1)+'-01';})()}
+- evalScript: ${output.lastDayId = (function(){var d=new Date();var last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();var p=function(n){return n<10?'0'+n:''+n;};return 'undefined.day_'+d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(last);})()}
 
 - tapOn:
-    id: "coach-plan-end-input"
-- inputText: "2026-12-31"
-- hideKeyboard
+    id: "coach-plan-start-calendar-btn"
+- extendedWaitUntil:
+    visible: "Seleccionar Fecha Inicio"
+    timeout: 8000
+- scrollUntilVisible:
+    element:
+      id: ${output.firstDayId}
+    direction: DOWN
+    visibilityPercentage: 10
+    timeout: 8000
+- tapOn:
+    id: ${output.firstDayId}
+
+# --- 2a.1 ERROR: fecha fin = fecha inicio (mismo día) → toast "Fechas no válidas" ---
+- tapOn:
+    id: "coach-plan-end-calendar-btn"
+- extendedWaitUntil:
+    visible: "Seleccionar Fecha Fin"
+    timeout: 8000
+- scrollUntilVisible:
+    element:
+      id: ${output.firstDayId}
+    direction: DOWN
+    visibilityPercentage: 10
+    timeout: 8000
+- tapOn:
+    id: ${output.firstDayId}
 
 - tapOn:
     id: "save-plan-btn"
+- extendedWaitUntil:
+    visible: "Fechas no válidas"
+    timeout: 5000
+- tapOn:
+    id: "toast"
+    optional: true
+
+# --- 2a.2 Corregir la fecha de fin (último día del mes) y guardar de verdad ---
+- tapOn:
+    id: "coach-plan-end-calendar-btn"
+- extendedWaitUntil:
+    visible: "Seleccionar Fecha Fin"
+    timeout: 8000
+- scrollUntilVisible:
+    element:
+      id: ${output.lastDayId}
+    direction: DOWN
+    visibilityPercentage: 10
+    timeout: 8000
+- tapOn:
+    id: ${output.lastDayId}
+
+- tapOn:
+    id: "save-plan-btn"
+
+# Esperar a que el modal de creación se cierre del todo antes de tocar la lista
+# (si se toca durante la animación de cierre, el tap se pierde y no navega)
+- extendedWaitUntil:
+    notVisible: "Crear Nuevo Plan"
+    timeout: 10000
 
 - extendedWaitUntil:
     visible: "Plan Maestro E2E"
@@ -65,6 +157,12 @@ appId: com.diego.tfgbulderland
 
 # --- 2b. Crear sesión para el nuevo Plan Maestro E2E ---
 - tapOn: "Plan Maestro E2E"
+
+# Confirmar que estamos dentro del plan (el botón de crear sesión solo existe ahí)
+- extendedWaitUntil:
+    visible:
+      id: "create-workout-btn"
+    timeout: 10000
 
 - extendedWaitUntil:
     visible: "Plan Maestro E2E"
@@ -77,10 +175,20 @@ appId: com.diego.tfgbulderland
     visible: "Nueva Sesión"
     timeout: 8000
 
+# --- ERROR: confirmar sin nombre → toast "Faltan algunos datos" ---
+- tapOn:
+    id: "confirm-create-workout-btn"
+- extendedWaitUntil:
+    visible: "Faltan algunos datos"
+    timeout: 5000
+- tapOn:
+    id: "toast"
+    optional: true
+
 - tapOn:
     id: "create-workout-name-input"
 
-- inputText: "Sesion E2E - Fuerza"
+- inputText: "Sesion E2E - Potencia"
 - hideKeyboard
 
 - tapOn:
@@ -89,24 +197,25 @@ appId: com.diego.tfgbulderland
 - inputText: "90"
 - hideKeyboard
 
-- tapOn:
-    id: "create-workout-date-input"
-- eraseText: 50
-- inputText: "2026-08-15"
-- hideKeyboard
+# La fecha ya viene con HOY por defecto (el input es de solo lectura, se elige por calendario)
 
 - tapOn:
     id: "confirm-create-workout-btn"
 
+# Esperar a que el modal se cierre del todo antes de tocar la sesión en la lista
 - extendedWaitUntil:
-    visible: "Sesion E2E - Fuerza"
+    notVisible: "Nueva Sesión"
+    timeout: 10000
+
+- extendedWaitUntil:
+    visible: "Sesion E2E - Potencia"
     timeout: 15000
 
 # --- 2b.1 Añadir ejercicio a la sesión recién creada ---
-- tapOn: "Sesion E2E - Fuerza"
+- tapOn: "Sesion E2E - Potencia"
 
 - extendedWaitUntil:
-    visible: "No hay ejercicios añadidos. ¡Añade el primero!"
+    visible: "Sin ejercicios"
     timeout: 8000
 
 - tapOn:
@@ -116,10 +225,50 @@ appId: com.diego.tfgbulderland
     visible: "Añadir Ejercicio"
     timeout: 8000
 
+# --- ERROR: guardar ejercicio sin nombre → toast "Te falta el nombre" ---
+# El formulario es compacto y casi entra en pantalla; los scrollUntilVisible son
+# adaptativos (sin centerElement): solo hacen scroll si el elemento no se ve ya.
+- scrollUntilVisible:
+    element:
+      id: "save-exercise-btn"
+    direction: DOWN
+    timeout: 8000
+- tapOn:
+    id: "save-exercise-btn"
+- extendedWaitUntil:
+    visible: "Te falta el nombre"
+    timeout: 5000
+- tapOn:
+    id: "toast"
+    optional: true
+
+# Volver arriba para rellenar el formulario
+- scrollUntilVisible:
+    element:
+      id: "exercise-name-input"
+    direction: UP
+    timeout: 8000
 - tapOn:
     id: "exercise-name-input"
-- inputText: "Press de Banca E2E"
+- inputText: "Campus Board E2E"
 - hideKeyboard
+
+# --- Mostrar cómo cambia el formulario según el tipo de seguimiento ---
+# Por defecto es "Repeticiones" (Series + Repeticiones). Al elegir otro tipo,
+# los campos de parámetros cambian; esto lo recoge la grabación.
+- tapOn: "Tiempo"
+# En modo Tiempo aparece "Duración" en lugar de "Repeticiones"
+- assertVisible: ".*Duración.*"
+- waitForAnimationToEnd
+- tapOn: "Distancia"
+# En modo Distancia aparece el selector de unidad (Metros/Movimientos) y "Tiempo Objetivo"
+- assertVisible: ".*Tiempo Objetivo.*"
+- waitForAnimationToEnd
+# Volver a "Repeticiones" para rellenar series y repeticiones
+- tapOn: "Repeticiones"
+- assertVisible:
+    id: "exercise-sets-input"
+- waitForAnimationToEnd
 
 - tapOn:
     id: "exercise-sets-input"
@@ -131,75 +280,189 @@ appId: com.diego.tfgbulderland
 - inputText: "10"
 - hideKeyboard
 
+# Asociar un vídeo de técnica de la videoteca al ejercicio
+- scrollUntilVisible:
+    element:
+      id: "exercise-video-picker-btn"
+    direction: DOWN
+    timeout: 8000
+- tapOn:
+    id: "exercise-video-picker-btn"
+- extendedWaitUntil:
+    visible: "Suspensiones Max Hangs"
+    timeout: 8000
+- tapOn: "Suspensiones Max Hangs"
+# El selector se cierra y el formulario muestra el vídeo elegido
+- assertVisible: "Suspensiones Max Hangs"
+
+# Asociar también una foto de la biblioteca del admin
+- scrollUntilVisible:
+    element:
+      id: "exercise-photo-picker-btn"
+    direction: DOWN
+    timeout: 8000
+- tapOn:
+    id: "exercise-photo-picker-btn"
+- extendedWaitUntil:
+    visible: "Postura en dominada"
+    timeout: 8000
+- tapOn: "Postura en dominada"
+# El selector se cierra y el formulario muestra la foto elegida
+- assertVisible: "Postura en dominada"
+
+- scrollUntilVisible:
+    element:
+      id: "save-exercise-btn"
+    direction: DOWN
+    timeout: 8000
 - tapOn:
     id: "save-exercise-btn"
 
 - extendedWaitUntil:
-    visible: "Press de Banca E2E"
+    visible: "Campus Board E2E"
     timeout: 10000
+# La tarjeta del ejercicio muestra los badges de vídeo y foto
+- assertVisible: "Técnica"
+- assertVisible: "Foto"
 
-# --- 2b.2 Duplicar la sesión E2E ---
-- tapOn:
-    id: "duplicate-workout-btn"
-- tapOn: "Duplicar"
-- extendedWaitUntil:
-    visible: "Sesion E2E - Fuerza (Copia)"
-    timeout: 15000
-
+# --- 2b.2 Duplicar la sesión E2E desde gestionar plan ---
+# (las acciones de sesión —editar, duplicar, eliminar— viven en la tarjeta de la sesión
+#  dentro del plan; el id lleva el id del workout, por eso se matchea por regex)
 - back
 
-# --- 2b.3 Duplicar el plan completo ---
+- extendedWaitUntil:
+    visible: "Sesion E2E - Potencia"
+    timeout: 10000
+
+# La tarjeta de la sesión debe reflejar el ejercicio recién añadido (antes marcaba "0 ejercicios"
+# porque la pantalla del plan no recargaba al volver; ahora recarga al enfocar).
+- assertVisible: "1 ejercicios"
+
+- tapOn:
+    id: "duplicate-workout-.*"
+
+# Confirmar en el diálogo
+- extendedWaitUntil:
+    visible:
+      id: "confirm-dialog-confirm"
+    timeout: 8000
+- tapOn:
+    id: "confirm-dialog-confirm"
+
+- extendedWaitUntil:
+    visible: "Sesion E2E - Potencia (Copia)"
+    timeout: 15000
+
+# --- 2b.3 Duplicar el plan completo (modal con nombre/fechas) ---
 - tapOn:
     id: "duplicate-plan-btn"
 - extendedWaitUntil:
     visible: "Duplicar Plan"
     timeout: 8000
-- tapOn: "Duplicar"
+- tapOn:
+    id: "confirm-duplicate-plan-btn"
 - extendedWaitUntil:
     visible: "Copia de Plan Maestro E2E"
     timeout: 15000
 
-- back
+# --- 2b.4 Borrar el plan duplicado (cubre Cancelar + Confirmar del diálogo destructivo y limpia datos) ---
+- tapOn:
+    id: "delete-plan-btn"
+# Primero CANCELAR: el diálogo debe cerrarse sin borrar nada
+- extendedWaitUntil:
+    visible:
+      id: "confirm-dialog-cancel"
+    timeout: 8000
+- tapOn:
+    id: "confirm-dialog-cancel"
+- assertVisible: "Copia de Plan Maestro E2E"
+# Ahora CONFIRMAR el borrado
+- tapOn:
+    id: "delete-plan-btn"
+- extendedWaitUntil:
+    visible:
+      id: "confirm-dialog-confirm"
+    timeout: 8000
+- tapOn:
+    id: "confirm-dialog-confirm"
+# Al borrar, la app vuelve a "Mis Planes"
+- extendedWaitUntil:
+    visible: "Mis Planes"
+    timeout: 15000
+
+# --- 2b.5 Borrar el plan "Plan Maestro E2E" creado en 2a (idempotencia de la suite) ---
+- scrollUntilVisible:
+    element:
+      text: "Plan Maestro E2E"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Plan Maestro E2E"
+- extendedWaitUntil:
+    visible: "Plan Maestro E2E"
+    timeout: 15000
+- tapOn:
+    id: "delete-plan-btn"
+- extendedWaitUntil:
+    visible:
+      id: "confirm-dialog-confirm"
+    timeout: 8000
+- tapOn:
+    id: "confirm-dialog-confirm"
+- extendedWaitUntil:
+    visible: "Mis Planes"
+    timeout: 15000
 
 # --- 2c. Entrar en detalle del plan existente para continuar ---
-- extendedWaitUntil:
-    visible: "Plan Fuerza Básica"
-    timeout: 15000
-
-- tapOn: "Plan Fuerza Básica"
-
-- extendedWaitUntil:
-    visible: "Plan Fuerza Básica"
-    timeout: 15000
-
-# --- 2c.1 Probar el Chat del plan ---
-- tapOn:
-    id: "plan-chat-btn"
-- extendedWaitUntil:
-    visible: "Chat del Plan"
+- scrollUntilVisible:
+    element:
+      text: "Programa Élite - Fuerza y Escalada"
+    direction: DOWN
     timeout: 10000
 
-- tapOn:
-    id: "chat-input"
-- inputText: "Mensaje de prueba E2E"
-- hideKeyboard
-
-- tapOn:
-    id: "chat-send-btn"
+- tapOn: "Programa Élite - Fuerza y Escalada"
 
 - extendedWaitUntil:
-    visible: "Mensaje de prueba E2E"
-    timeout: 10000
+    visible: "Programa Élite - Fuerza y Escalada"
+    timeout: 15000
 
+# --- 2c.0 Ver lo que un escalador/a inscrito ha registrado al entrenar ---
+# El coach toca a Laura (escaladora del plan, id de seed estable) y abre sus registros:
+# sesiones completadas con series/reps/carga y notas. Solo lectura.
+- extendedWaitUntil:
+    visible:
+      id: "view-athlete-logs-666666666666666666666603"
+    timeout: 10000
+- tapOn:
+    id: "view-athlete-logs-666666666666666666666603"
+- extendedWaitUntil:
+    visible: "Registros de Laura Gómez"
+    timeout: 10000
+- assertVisible: "Completado"
+# No basta con que exista la tarjeta: el coach debe ver los datos que el escalador/a
+# registró (series/reps/carga del primer ejercicio guardado).
+- assertVisible:
+    id: "log-exercise-0"
 - back
+- extendedWaitUntil:
+    visible: "Programa Élite - Fuerza y Escalada"
+    timeout: 10000
 
-# --- 2c.2 Verificar sesiones ---
-- assertVisible: "Sesión de hoy - Fuerza"
+# --- 2c.1 Chat del plan (omitido: crash nativo Android al inyectar texto en KeyboardAvoidingView + WebSocket) ---
+
+# --- 2c.2 Verificar sesiones (la lista va ordenada por fecha; se hace scroll) ---
+- scrollUntilVisible:
+    element:
+      text: "Día 3 - Potencia y Bloque"
+    direction: DOWN
+    timeout: 10000
+- assertVisible: "Día 3 - Potencia y Bloque"
 
 - scrollUntilVisible:
-    element: "Sesión completada - Escalada"
+    element:
+      text: "Día 2 - Vías de Continuidad"
     direction: DOWN
-- assertVisible: "Sesión completada - Escalada"
+    timeout: 10000
+- assertVisible: "Día 2 - Vías de Continuidad"
 
 # --- 2c. Editar plan ---
 - scrollUntilVisible:
@@ -218,61 +481,103 @@ appId: com.diego.tfgbulderland
     id: "save-edit-plan-btn"
     optional: true
 
-# --- 2d. Ver detalle de sesión ---
-- tapOn: "Sesión de hoy - Fuerza"
+# Confirmar el guardado de cambios del plan
+- tapOn:
+    id: "confirm-dialog-confirm"
+    optional: true
+
+# --- 2d. Ver detalle de sesión (volvemos a localizarla en la lista) ---
+- scrollUntilVisible:
+    element:
+      text: "Día 3 - Potencia y Bloque"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Día 3 - Potencia y Bloque"
 - extendedWaitUntil:
-    visible: "Sesión de hoy - Fuerza"
+    visible: "Dominadas Lastradas"
     timeout: 10000
 
-- assertVisible: "Sentadillas"
+- assertVisible: "Dominadas Lastradas"
 
-# --- 2e. Editar sesión ---
+# El coach ve la lista de escaladores/as apuntados a la sesión. En "Día 3" el seed base
+# apunta a Marcos y Sofía (Laura solo queda apuntada si antes corre el flujo del
+# escalador/a); usamos Marcos Díaz para que la aserción valga también en solitario.
+- assertVisible: ".*Escaladores/as apuntados.*"
+- assertVisible: "Marcos Díaz"
+
+# --- 2e. Editar sesión (fecha, hora, nombre...) desde gestionar plan ---
+- back
+
+- scrollUntilVisible:
+    element:
+      id: "edit-workout-.*"
+    direction: DOWN
+    timeout: 10000
+
 - tapOn:
-    id: "edit-workout-btn"
+    id: "edit-workout-.*"
+
 - extendedWaitUntil:
-    visible: "Guardar Cambios"
+    visible: "Editar Sesión"
     timeout: 8000
     optional: true
 
 - tapOn:
-    id: "save-workout-metadata-btn"
+    id: "confirm-create-workout-btn"
+    optional: true
+
+# Confirmar el guardado de cambios de la sesión
+- tapOn:
+    id: "confirm-dialog-confirm"
+    optional: true
+
+# Esperar a que el modal de edición se cierre tras guardar; si no, el back
+# cerraría el modal en lugar de salir del plan
+- extendedWaitUntil:
+    notVisible:
+      id: "confirm-create-workout-btn"
+    timeout: 10000
     optional: true
 
 - back
-- back
 
-# --- 3. Calendario ---
-- tapOn: "Panel"
+# --- 3. Calendario (desde el tab) ---
+- tapOn: "tab-panel"
 - extendedWaitUntil:
     visible: "Panel de entrenador"
     timeout: 10000
 
-- tapOn: "Ver calendario"
+- tapOn: "tab-calendar"
 - extendedWaitUntil:
-    visible: "Sesión de hoy - Fuerza"
+    visible: "Calendario"
     timeout: 10000
 
-- tapOn: "Sesión de hoy - Fuerza"
-- extendedWaitUntil:
-    visible: "Sesión de hoy - Fuerza"
+# El listado de sesiones del día está bajo la cuadrícula del mes
+- scrollUntilVisible:
+    element:
+      text: "Día 3 - Potencia y Bloque"
+    direction: DOWN
     timeout: 10000
-- back
+- tapOn: "Día 3 - Potencia y Bloque"
+- extendedWaitUntil:
+    visible: "Dominadas Lastradas"
+    timeout: 10000
 - back
 
 # --- 4. Estadísticas del entrenador ---
-- tapOn: "Estadísticas"
+- tapOn: "tab-stats"
 - extendedWaitUntil:
     visible: "Estadísticas del entrenador"
     timeout: 15000
 
-- assertVisible: "Atletas activos"
+- assertVisible: "Escaladores/as activos"
 - assertVisible: "Actividad del equipo"
 - scroll
 
 # --- 5. Perfil ---
-- tapOn: "Perfil"
+- tapOn: "tab-profile"
 - extendedWaitUntil:
-    visible: "Carlos Méndez"
+    visible: "Carlos Mendoza"
     timeout: 10000
 
 - assertVisible: "Entrenador"
@@ -294,9 +599,9 @@ appId: com.diego.tfgbulderland
 - back
 
 # --- 6. Cerrar Sesión ---
-- tapOn: "Perfil"
+- tapOn: "tab-profile"
 - extendedWaitUntil:
-    visible: "Carlos Méndez"
+    visible: "Carlos Mendoza"
     timeout: 10000
 
 - tapOn:

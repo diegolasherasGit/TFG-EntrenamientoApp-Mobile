@@ -9,13 +9,17 @@ appId: com.diego.tfgbulderland
       notifications: allow
 
 - runFlow:
-    file: subflows/login-admin.yaml
+    file: subflows/login.yaml
+    env:
+      EMAIL: administrador@bulderland.com
+      PASSWORD: password123
 
 - extendedWaitUntil:
     visible: "Panel de Administrador"
     timeout: 20000
 
-- assertVisible: "Hola, Administrador Demo"
+- assertVisible:
+    id: "admin-welcome"
 
 # --- 1. Crear Roles ---
 - scrollUntilVisible:
@@ -28,14 +32,24 @@ appId: com.diego.tfgbulderland
     visible: "Crear Usuario Privilegiado"
     timeout: 10000
 
+# --- ERROR: enviar el formulario vacío → toast "Faltan algunos datos" ---
+- tapOn:
+    id: "admin-create-submit"
+- extendedWaitUntil:
+    visible: "Faltan algunos datos"
+    timeout: 5000
+- tapOn:
+    id: "toast"
+    optional: true
+
 - tapOn:
     id: "admin-create-name"
-- inputText: "Entrenador E2E"
+- inputText: "Marcos Entrenador"
 - hideKeyboard
 
 - tapOn:
     id: "admin-create-email"
-- inputText: "coach.e2e@bulderland.com"
+- inputText: "marcos.e2e@bulderland.com"
 - hideKeyboard
 
 - tapOn:
@@ -51,11 +65,10 @@ appId: com.diego.tfgbulderland
     visible: "¡Éxito!"
     timeout: 15000
 
+# El éxito es un toast y la app vuelve sola al panel; tocamos el toast para cerrarlo
+# (optional por si se autocierra antes de llegar a tocarlo)
 - tapOn:
-    text: "OK"
-    optional: true
-- tapOn:
-    text: "Ok"
+    id: "toast"
     optional: true
 
 - extendedWaitUntil:
@@ -69,11 +82,17 @@ appId: com.diego.tfgbulderland
     direction: UP
     timeout: 10000
 - tapOn: "Técnica de Ejercicios"
+# El orden de la lista no es determinista (los vídeos del seed comparten
+# createdAt y el desempate varía entre ejecuciones), así que el vídeo ancla se
+# localiza con scroll en vez de asumirlo visible al entrar.
 - extendedWaitUntil:
-    visible: "Técnica de dominadas"
-    timeout: 10000
-
-- assertVisible: "Calentamiento antes de escalar"
+    visible: "Escalada"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      text: "Suspensiones Max Hangs"
+    direction: DOWN
+    timeout: 20000
 - assertVisible: "Ver Video"
 
 - tapOn:
@@ -86,6 +105,111 @@ appId: com.diego.tfgbulderland
 - back
 - extendedWaitUntil:
     visible: "Técnica de Ejercicios"
+    timeout: 10000
+
+# --- 2b. Fotos de Ejercicios ---
+- scrollUntilVisible:
+    element:
+      text: "Fotos de Ejercicios"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Fotos de Ejercicios"
+- extendedWaitUntil:
+    visible: "Postura en dominada"
+    timeout: 10000
+- assertVisible: "Suspensión en Semiarqueo"
+- back
+- extendedWaitUntil:
+    visible: "Fotos de Ejercicios"
+    timeout: 10000
+
+# --- 2c. Gestionar: borrar un usuario y un entrenamiento ---
+- scrollUntilVisible:
+    element:
+      text: "Gestionar Usuarios"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Gestionar Usuarios"
+
+# --- 2c-bis. Abonos: activar el abono que una escaladora ha solicitado ---
+# El filtro "Pendientes" deja a la vista solo a quien pidió el abono (Nuria Cano,
+# que ya aportó su DNI). El admin lo verifica y lo activa eligiendo el tipo.
+- tapOn: "Pendientes"
+- extendedWaitUntil:
+    visible: "Nuria Cano"
+    timeout: 10000
+- assertVisible: "Pendiente"
+- tapOn:
+    id: "toggle-membership-nuria.atleta@bulderland.com"
+# Modal de tipo de abono (la caducidad la calcula el backend según la duración)
+- extendedWaitUntil:
+    visible: "Tipo de abono"
+    timeout: 8000
+- tapOn:
+    id: "plan-option-trimestral"
+- extendedWaitUntil:
+    visible: "Abono activado"
+    timeout: 10000
+- tapOn:
+    id: "toast"
+    optional: true
+# Activada, Nuria sale de "Pendientes"; volvemos a "Todos" para el resto del flujo
+- tapOn: "Todos"
+
+# La lista de usuarios va ordenada alfabéticamente y, con datos "tamaño
+# producción", "Usuario Borrable" (U...) queda al final → hay que bajar hasta él.
+- scrollUntilVisible:
+    element:
+      id: "delete-user-borrable@bulderland.com"
+    direction: DOWN
+    timeout: 15000
+
+# Borrar al escalador/a prescindible (queda recuperable desde Restaurar)
+- tapOn:
+    id: "delete-user-borrable@bulderland.com"
+- extendedWaitUntil:
+    visible:
+      id: "confirm-dialog-confirm"
+    timeout: 8000
+- tapOn:
+    id: "confirm-dialog-confirm"
+- extendedWaitUntil:
+    visible: "Cuenta desactivada"
+    timeout: 10000
+- tapOn:
+    id: "toast"
+    optional: true
+- assertNotVisible: "Usuario Borrable"
+
+# Pestaña Entrenamientos: borrar el plan de exploración (nadie inscrito)
+- tapOn:
+    id: "manage-tab-plans"
+# Con varios planes activos sembrados, el de exploración puede quedar bajo el
+# fold: se baja hasta su botón de borrado antes de tocarlo.
+- scrollUntilVisible:
+    element:
+      id: "delete-plan-Plan de Iniciación al Boulder"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "delete-plan-Plan de Iniciación al Boulder"
+- extendedWaitUntil:
+    visible:
+      id: "confirm-dialog-confirm"
+    timeout: 8000
+- tapOn:
+    id: "confirm-dialog-confirm"
+- extendedWaitUntil:
+    visible: "Plan archivado"
+    timeout: 10000
+- tapOn:
+    id: "toast"
+    optional: true
+- assertNotVisible: "Plan de Iniciación al Boulder"
+
+- back
+- extendedWaitUntil:
+    visible: "Gestionar Usuarios"
     timeout: 10000
 
 # --- 3. Estadísticas ---
@@ -116,22 +240,32 @@ appId: com.diego.tfgbulderland
     visible: "Restaurar Cuenta Eliminada"
     timeout: 10000
 
-- extendedWaitUntil:
-    visible: "eliminado@bulderland.com"
+# Puede haber más de una cuenta eliminada en un dataset realista: se localiza
+# la del seed con scroll antes de restaurarla.
+- scrollUntilVisible:
+    element:
+      text: "eliminado.usuario@bulderland.com"
+    direction: DOWN
     timeout: 10000
 
-- tapOn: "eliminado@bulderland.com"
+- tapOn: "eliminado.usuario@bulderland.com"
 
+# Confirmar en el diálogo (testID, independiente del texto del botón)
 - extendedWaitUntil:
-    visible: "Sí, Restaurar"
+    visible:
+      id: "confirm-dialog-confirm"
     timeout: 5000
-- tapOn: "Sí, Restaurar"
+- tapOn:
+    id: "confirm-dialog-confirm"
 
 - extendedWaitUntil:
     visible: "¡Restaurado!"
     timeout: 20000
 
-- tapOn: "OK"
+# El éxito es un toast: se toca para cerrarlo (optional por si se autocierra antes)
+- tapOn:
+    id: "toast"
+    optional: true
 
 - back
 - extendedWaitUntil:
@@ -146,7 +280,7 @@ appId: com.diego.tfgbulderland
     timeout: 10000
 - tapOn: "Mi Perfil"
 - extendedWaitUntil:
-    visible: "Administrador Demo"
+    visible: "Admin Bulderland"
     timeout: 10000
 
 - tapOn:

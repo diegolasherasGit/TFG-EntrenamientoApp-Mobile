@@ -57,6 +57,8 @@ __snapshots__/
 
 # Maestro and E2E Tests
 videos-maestro/
+recordings/
 test.log
 test_output.txt
 *.log
+debug_latest.png

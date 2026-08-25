@@ -6,101 +6,237 @@ appId: com.diego.tfgbulderland
     clearState: true
 
 - runFlow:
-    file: subflows/login-athlete.yaml
+    file: subflows/login.yaml
+    env:
+      EMAIL: laura.atleta@bulderland.com
+      PASSWORD: password123
 
-# --- 1. Dashboard (Panel del atleta) ---
+# --- 1. Dashboard (Panel del escalador/a) ---
 - extendedWaitUntil:
-    visible: "Resumen de tu actividad"
+    visible: "¿Listo para superar tus límites?"
     timeout: 15000
 
-- assertVisible: "Hola, Laura García 👋"
-- assertVisible: "Progreso semanal"
+- assertVisible:
+    id: "athlete-welcome"
 
-# --- 2. Iniciar sesión de entrenamiento ---
-- tapOn:
-    id: "athlete-next-workout"
-
-- extendedWaitUntil:
-    visible: "Sesión de hoy - Fuerza"
+# Mostrar la barra de progreso semanal nada más entrar (estado inicial):
+# así, al volver tras completar el entreno (paso 6), se ve cómo ha avanzado.
+- scrollUntilVisible:
+    element:
+      id: "athlete-weekly-progress"
+    direction: DOWN
+    timeout: 10000
+- assertVisible: "Progreso esta semana"
+# El subtítulo es "X de Y completadas" (estado inicial antes de entrenar)
+- assertVisible: ".*completadas.*"
+- waitForAnimationToEnd
+# Volver arriba antes de pasar al calendario
+- scrollUntilVisible:
+    element:
+      id: "athlete-welcome"
+    direction: UP
     timeout: 10000
 
-- assertVisible: "Completa los ejercicios y ajusta los valores reales logrados."
+# --- 1b. Inscribirse en un plan nuevo desde "Explorar" ---
+- tapOn: "tab-workouts"
+- extendedWaitUntil:
+    visible:
+      id: "athlete-tab-explore"
+    timeout: 10000
+- tapOn:
+    id: "athlete-tab-explore"
+
+# Buscar un plan disponible y pulsar sobre él para inscribirse
+- scrollUntilVisible:
+    element:
+      text: "Plan de Iniciación al Boulder"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Plan de Iniciación al Boulder"
+
+# Confirmar el diálogo "Inscribirte en el plan"
+- extendedWaitUntil:
+    visible:
+      id: "confirm-dialog-confirm"
+    timeout: 8000
+- tapOn:
+    id: "confirm-dialog-confirm"
+
+# Tras inscribirse, el plan pasa a aparecer en "Mis Planes"
+- tapOn:
+    id: "athlete-tab-my-plans"
+- extendedWaitUntil:
+    visible: "Plan de Iniciación al Boulder"
+    timeout: 10000
+
+# --- 2. Abrir "Día 3 - Potencia y Bloque" desde el calendario ---
+# (determinista por nombre; el card "próxima sesión" del panel depende de la hora del día,
+#  ya que muestra la siguiente sesión futura, no necesariamente la de hoy.
+#  El calendario abre el día actual y lista sus sesiones bajo la cuadrícula del mes.)
+- tapOn: "tab-calendar"
+
+- extendedWaitUntil:
+    visible: "Calendario"
+    timeout: 15000
+
+- scrollUntilVisible:
+    element:
+      text: "Día 3 - Potencia y Bloque"
+    direction: DOWN
+    timeout: 10000
+
+- tapOn: "Día 3 - Potencia y Bloque"
+
+- extendedWaitUntil:
+    visible: "Completa los ejercicios y ajusta los valores reales logrados."
+    timeout: 10000
 
 # Completar ejercicios
-- assertVisible: "Sentadillas"
+- assertVisible: "Dominadas Lastradas"
+
+# Dominadas Lastradas tiene vídeo de técnica asociado (seed): debe verse el botón
+# (match completo de texto en Maestro → comodines para el substring)
+- assertVisible: ".*Ver técnica.*"
+
+# Dominadas Lastradas también tiene foto de ejercicio asociada (seed)
+- assertVisible:
+    id: "exercise-0-photo"
+
+# --- 2b. Apuntarse a la sesión (asistencia previa) antes de entrenar ---
+# El botón está en la cabecera; al pulsarlo cambia a "Estás apuntado"
+- assertVisible: ".*Apuntarme a la sesión.*"
 - tapOn:
-    id: "toggle-exercise-0"
+    id: "attend-toggle"
+- extendedWaitUntil:
+    visible: "Estás apuntado"
+    timeout: 8000
 
-# Añadir notas generales del entrenamiento
-- inputText: "Me he sentido con mucha energía. He subido la carga en las sentadillas."
-- hideKeyboard
-
-# Finalizar Entrenamiento
+# Intentar finalizar con ejercicios pendientes: debe mostrar el toast de aviso
+- scrollUntilVisible:
+    element:
+      id: "submit-workout-btn"
+    direction: DOWN
+    timeout: 45000
+- scroll
 - tapOn:
     id: "submit-workout-btn"
 
 - extendedWaitUntil:
-    visible: "Finalizar"
+    visible: "Aún te quedan ejercicios"
     timeout: 5000
+# El aviso es un toast: se toca para cerrarlo y que no tape los campos de arriba
+# (optional por si se autocierra antes de llegar a tocarlo)
+- tapOn:
+    id: "toast"
+    optional: true
 
-- tapOn: "Finalizar"
+# Volver arriba para rellenar el primer ejercicio
+- scrollUntilVisible:
+    element:
+      id: "exercise-0-load"
+    direction: UP
 
-# Esperar mensaje de éxito
+# Modificar carga y añadir nota en el primer ejercicio (Dominadas Lastradas)
+- tapOn:
+    id: "exercise-0-load"
+- eraseText: 50
+- inputText: "65kg"
+- hideKeyboard
+
+# Las notas son opt-in: primero se pulsa "Añadir nota"
+- tapOn:
+    id: "exercise-0-add-note"
+- tapOn:
+    id: "exercise-0-notes"
+# inputText de Maestro solo soporta ASCII: sin acentos
+- inputText: "Me costo mantener el bloqueo en la ultima serie."
+- hideKeyboard
+
+- scrollUntilVisible:
+    element:
+      id: "toggle-exercise-0"
+    direction: UP
+- tapOn:
+    id: "toggle-exercise-0"
+# Con la foto del ejercicio las tarjetas son más altas: scroll antes de cada toggle
+- scrollUntilVisible:
+    element:
+      id: "toggle-exercise-1"
+    direction: DOWN
+    timeout: 8000
+- tapOn:
+    id: "toggle-exercise-1"
+- scrollUntilVisible:
+    element:
+      id: "toggle-exercise-2"
+    direction: DOWN
+- tapOn:
+    id: "toggle-exercise-2"
+
+# Añadir notas generales del entrenamiento
+- scrollUntilVisible:
+    element:
+      id: "add-general-notes"
+    direction: DOWN
+    timeout: 45000
+# Las notas generales también se despliegan con su botón
+- tapOn:
+    id: "add-general-notes"
+- tapOn:
+    id: "general-notes-input"
+- inputText: "Me he sentido muy fuerte hoy. He subido el lastre en las dominadas."
+- hideKeyboard
+
+# Finalizar Entrenamiento (scroll extra para que el botón quede totalmente visible)
+- scrollUntilVisible:
+    element:
+      id: "submit-workout-btn"
+    direction: DOWN
+    timeout: 45000
+- scroll
+- tapOn:
+    id: "submit-workout-btn"
+
+# Confirmar el diálogo de "Finalizar entrenamiento"
 - extendedWaitUntil:
-    visible: "¡Excelente!"
-    timeout: 10000
+    visible:
+      id: "confirm-dialog-confirm"
+    timeout: 8000
+- tapOn:
+    id: "confirm-dialog-confirm"
 
-- tapOn: "Ok"
-
-# Vuelve al plan (o dashboard dependiendo de la navegación)
+# Tras finalizar, la app vuelve al calendario (router.back desde la sesión)
 - extendedWaitUntil:
-    visible: "Plan Fuerza Básica"
+    visible: "Calendario"
     timeout: 15000
 
-- back
-
-# --- 3. Calendario ---
-- tapOn: "Panel"
+# --- 4. Estadísticas del escalador/a ---
 - extendedWaitUntil:
-    visible: "Resumen de tu actividad"
+    visible: "tab-stats"
     timeout: 10000
-
-- tapOn: "Ver calendario"
-- extendedWaitUntil:
-    visible: "Sesión de hoy - Fuerza"
-    timeout: 10000
-
-- tapOn: "Sesión de hoy - Fuerza"
-- extendedWaitUntil:
-    visible: "Sesión de hoy - Fuerza"
-    timeout: 10000
-
-- back
-- back
-
-# --- 4. Estadísticas del atleta ---
-- tapOn: "Estadísticas"
+- tapOn: "tab-stats"
 - extendedWaitUntil:
     visible: "Tu progreso"
     timeout: 15000
 
 # Verificamos algunos títulos que deberian estar
 - assertVisible: "Sesiones hechas"
+- assertVisible: "Horas totales"
 - scroll
 
 # --- 5. Perfil ---
-- tapOn: "Perfil"
+- tapOn: "tab-profile"
 - extendedWaitUntil:
-    visible: "Laura García"
+    visible: "Laura Gómez"
     timeout: 10000
 
-- assertVisible: "Atleta"
+- assertVisible: "Escalador/a"
 
 # --- 5a. Videoteca de técnica ---
 - tapOn:
     id: "profile-technique"
 - extendedWaitUntil:
-    visible: "Videoteca de técnica"
+    visible: "Técnica de Ejercicios"
     timeout: 10000
 - back
 
@@ -108,20 +244,69 @@ appId: com.diego.tfgbulderland
 - tapOn:
     id: "profile-settings"
 - extendedWaitUntil:
-    visible: "Ajustes de cuenta"
+    visible: "Ajustes de la cuenta"
     timeout: 10000
 - back
 
-# --- 6. Cerrar Sesión ---
-- tapOn: "Perfil"
+# --- 5c. Ver un plan con varias sesiones (vista del escalador/a) ---
+- tapOn: "tab-workouts"
 - extendedWaitUntil:
-    visible: "Laura García"
+    visible:
+      id: "athlete-tab-my-plans"
+    timeout: 10000
+- tapOn: "Programa Élite - Fuerza y Escalada"
+
+# El plan contiene varias sesiones: las recorremos para verlas
+- scrollUntilVisible:
+    element:
+      text: "Día 3 - Potencia y Bloque"
+    direction: DOWN
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      text: "Día 4 - Resistencia en Vía"
+    direction: DOWN
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      text: "Día 5 - Proyectos al Límite"
+    direction: DOWN
+    timeout: 10000
+- back
+
+# --- 6. Volver al panel principal y comprobar las métricas ---
+- tapOn: "tab-panel"
+- extendedWaitUntil:
+    visible:
+      id: "athlete-welcome"
+    timeout: 15000
+
+# Métricas superiores (se esperan por si los datos aún están cargando)
+- extendedWaitUntil:
+    visible: "Entrenos"
+    timeout: 10000
+- assertVisible: "Racha"
+
+# Métrica de progreso semanal
+- scrollUntilVisible:
+    element:
+      id: "athlete-weekly-progress"
+    direction: DOWN
+    timeout: 10000
+- assertVisible: "Progreso esta semana"
+# El texto real es "X de Y completadas"; Maestro hace match completo → comodines
+- extendedWaitUntil:
+    visible: ".*completadas.*"
     timeout: 10000
 
+# --- 7. Cerrar sesión (último paso) ---
+- tapOn: "tab-profile"
+- extendedWaitUntil:
+    visible: "Laura Gómez"
+    timeout: 10000
 - scroll
 - tapOn:
     id: "profile-logout"
-
 - extendedWaitUntil:
     visible:
       id: "login-screen"

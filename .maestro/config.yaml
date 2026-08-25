@@ -2,39 +2,25 @@
 appId: com.diego.tfgbulderland
 
 env:
-  ATHLETE_EMAIL: atleta.demo@bulderland.com
-  COACH_EMAIL: coach.demo@bulderland.com
-  ADMIN_EMAIL: admin@test.com
+  ATHLETE_EMAIL: laura.atleta@bulderland.com
+  COACH_EMAIL: carlos.entrenador@bulderland.com
+  ADMIN_EMAIL: administrador@bulderland.com
   DELETED_USER_ID: "666666666666666666666664"
-  PLAN_NAME: Plan Fuerza Básica
-  EXPLORE_PLAN_NAME: Plan Exploración Voluntarios
-  TODAY_WORKOUT: Sesión de hoy - Fuerza
-  TOMORROW_WORKOUT: Sesión mañana - Resistencia
-  COMPLETED_WORKOUT: Sesión completada - Escalada
-  FRIDAY_WORKOUT: Sesión viernes - Bloques
+  PLAN_NAME: Programa Élite - Fuerza y Escalada
+  EXPLORE_PLAN_NAME: Plan de Iniciación al Boulder
+  TODAY_WORKOUT: Día 3 - Potencia y Bloque
+  TOMORROW_WORKOUT: Día 4 - Resistencia en Vía
+  COMPLETED_WORKOUT: Día 2 - Vías de Continuidad
+  FRIDAY_WORKOUT: Día 5 - Proyectos al Límite
   NOTIFICATION_TITLE: Nuevo plan asignado
   NEW_PLAN_NAME: Plan Maestro E2E
   NEW_PLAN_START: "2026-07-01"
   NEW_PLAN_END: "2026-12-31"
-  E2E_COACH_NAME: Entrenador E2E
-  E2E_COACH_EMAIL: coach.e2e@bulderland.com
+  E2E_COACH_NAME: Marcos Entrenador
+  E2E_COACH_EMAIL: marcos.e2e@bulderland.com
 
 # Orden recomendado al ejecutar `maestro test .maestro/`
 flows:
-  - auth-invalid-login
-  - auth-logout
-  - login-flow
-  - athlete-flow
-  - athlete-explore-flow
-  - athlete-notifications-flow
-  - athlete-stats-flow
-  - athlete-complete-workout-flow
-  - coach-flow
-  - coach-create-plan-flow
-  - coach-manage-workout-flow
-  - settings-flow
-  - admin-flow
-  - admin-technique-flow
-  - admin-create-coach-flow
-  - admin-restore-user-flow
-  - admin-logout-flow
+  - athlete-full-e2e-flow.yaml
+  - coach-full-e2e-flow.yaml
+  - admin-full-e2e-flow.yaml
