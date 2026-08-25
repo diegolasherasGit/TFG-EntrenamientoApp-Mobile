@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { View, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, KeyboardAvoidingView, Platform, Image } from 'react-native';
+import { View, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Image } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { Text, TextInput } from '@/src/components/ScaledText';
 import { useToast } from '../../../src/context/ToastContext';
 import { Colors } from '../../../constants/theme';
@@ -7,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import api from '../../../src/api/axiosConfig';
 import { useLocalSearchParams } from 'expo-router';
 import { useAuth } from '../../../src/context/AuthContext';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { io, Socket } from 'socket.io-client';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://10.0.2.2:3000/api';
@@ -16,6 +18,7 @@ export default function AthletePlanChatScreen() {
     const { planId, planName } = useLocalSearchParams<{ planId: string; planName: string }>();
     const { token, user } = useAuth();
     const toast = useToast();
+    const insets = useSafeAreaInsets();
 
     const [messages, setMessages] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
@@ -120,8 +123,7 @@ export default function AthletePlanChatScreen() {
     return (
         <KeyboardAvoidingView
             style={styles.container}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+            behavior="padding"
         >
             <View style={styles.chatHeader}>
                 <Ionicons name="chatbubbles" size={22} color={Colors.primary} />
@@ -136,14 +138,17 @@ export default function AthletePlanChatScreen() {
                 inverted
                 contentContainerStyle={styles.messagesList}
                 ListEmptyComponent={
-                    <View style={styles.emptyContainer}>
+                    // El FlatList "inverted" voltea también su ListEmptyComponent (usa
+                    // scaleY: -1 por debajo); hay que contra-voltearlo para que se vea
+                    // del derecho.
+                    <View style={[styles.emptyContainer, { transform: [{ scaleY: -1 }] }]}>
                         <Ionicons name="chatbubble-ellipses-outline" size={60} color={Colors.border} />
                         <Text style={styles.emptyText}>No hay mensajes aún.{'\n'}¡Sé el primero en escribir!</Text>
                     </View>
                 }
             />
 
-            <View style={styles.inputBar}>
+            <View style={[styles.inputBar, { paddingBottom: insets.bottom + 8 }]}>
                 <TextInput
                     testID="chat-input"
                     style={styles.textInput}
@@ -201,7 +206,6 @@ const styles = StyleSheet.create({
     emptyText: { textAlign: 'center', color: Colors.icon, fontSize: 15, marginTop: 16 },
     inputBar: {
         flexDirection: 'row', alignItems: 'flex-end', padding: 10,
-        paddingBottom: Platform.OS === 'ios' ? 24 : 10,
         backgroundColor: Colors.background, borderTopWidth: 1, borderColor: Colors.border,
     },
     textInput: {
