@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import api from '../../../src/api/axiosConfig';
 import { useLocalSearchParams } from 'expo-router';
 import { useAuth } from '../../../src/context/AuthContext';
+import { useConfirm } from '../../../src/context/ConfirmContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { io, Socket } from 'socket.io-client';
 
@@ -18,6 +19,7 @@ export default function AthletePlanChatScreen() {
     const { planId, planName } = useLocalSearchParams<{ planId: string; planName: string }>();
     const { token, user } = useAuth();
     const toast = useToast();
+    const confirm = useConfirm();
     const insets = useSafeAreaInsets();
 
     const [messages, setMessages] = useState<any[]>([]);
@@ -59,10 +61,31 @@ export default function AthletePlanChatScreen() {
         socket.on('new_message', (msg: any) => {
             setMessages((prev) => [msg, ...prev]);
         });
+        socket.on('message_deleted', ({ messageId }: { messageId: string }) => {
+            setMessages((prev) => prev.filter((m) => (m._id || m.id) !== messageId));
+        });
         socket.on('connect_error', (err) => {
             console.error('Socket connection error:', err.message);
         });
         socketRef.current = socket;
+    };
+
+    const handleDeleteMessage = async (messageId: string) => {
+        const ok = await confirm({
+            title: 'Borrar mensaje',
+            message: '¿Seguro que quieres borrar este mensaje?',
+            confirmText: 'Borrar',
+            destructive: true,
+            icon: 'trash-outline',
+        });
+        if (!ok) return;
+
+        try {
+            await api.delete(`/training/plans/${planId}/chat/${messageId}`);
+            setMessages((prev) => prev.filter((m) => (m._id || m.id) !== messageId));
+        } catch (error: any) {
+            toast.error('No se pudo borrar', error.response?.data?.message || 'No hemos podido borrar el mensaje. Inténtalo de nuevo.');
+        }
     };
 
     const handleSend = useCallback(() => {
@@ -104,10 +127,15 @@ export default function AthletePlanChatScreen() {
                         <Text style={styles.senderName}>{senderName}</Text>
                     </View>
                 )}
-                <View style={[styles.messageBubble, own ? styles.ownBubble : styles.otherBubble]}>
+                <TouchableOpacity
+                    testID={`chat-message-${item._id || item.id}`}
+                    activeOpacity={own ? 0.7 : 1}
+                    onLongPress={own ? () => handleDeleteMessage(item._id || item.id) : undefined}
+                    style={[styles.messageBubble, own ? styles.ownBubble : styles.otherBubble]}
+                >
                     <Text style={[styles.messageText, own ? styles.ownText : styles.otherText]}>{item.text}</Text>
                     <Text style={[styles.timeText, own ? styles.ownTime : styles.otherTime]}>{formatTime(item.createdAt)}</Text>
-                </View>
+                </TouchableOpacity>
             </View>
         );
     };
