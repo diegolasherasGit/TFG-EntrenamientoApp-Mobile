@@ -105,7 +105,7 @@ export default function LoginScreen() {
       }
     } catch (error: any) {
       if (__DEV__) console.error(error);
-      toast.error('No se pudo iniciar sesión', 'No hemos podido iniciar sesión con Google. Inténtalo de nuevo.');
+      toast.error('No se pudo iniciar sesión', error?.response?.data?.message || 'No hemos podido iniciar sesión con Google. Inténtalo de nuevo.');
     } finally {
       setLoading(false);
     }
