@@ -7,7 +7,13 @@ import api from '../src/api/axiosConfig';
 
 jest.mock('expo-router', () => ({
     useRouter: jest.fn(),
-    useLocalSearchParams: jest.fn()
+    useLocalSearchParams: jest.fn(),
+    // La pantalla usa useFocusEffect para (re)cargar datos al enfocar. Replicamos
+    // el comportamiento real ejecutando el callback vía useEffect.
+    useFocusEffect: (cb: () => void | (() => void)) => {
+        const React = require('react');
+        React.useEffect(cb, [cb]);
+    }
 }));
 
 jest.mock('@expo/vector-icons', () => ({
@@ -135,13 +141,25 @@ describe('CoachPlanWorkoutsScreen', () => {
         const nameInput = getAllByDisplayValue('Plan Elite')[0];
         fireEvent.changeText(nameInput, 'Plan Elite Editado');
 
+        const spyAlert = jest.spyOn(require('react-native').Alert, 'alert');
+
         fireEvent.press(getByTestId('save-edit-plan-btn'));
+
+        expect(spyAlert).toHaveBeenCalled();
+
+        // Simular que el usuario presiona "Guardar" en el diálogo de confirmación
+        const buttons = spyAlert.mock.calls[0][2] as any[];
+        if (buttons && buttons[1] && buttons[1].onPress) {
+            buttons[1].onPress();
+        }
 
         await waitFor(() => {
             expect(api.put).toHaveBeenCalledWith('/training/plans/plan123', expect.objectContaining({
                 name: 'Plan Elite Editado'
             }));
         });
+
+        spyAlert.mockRestore();
     });
 
     it('Permite eliminar un plan', async () => {
@@ -165,7 +183,7 @@ describe('CoachPlanWorkoutsScreen', () => {
 
         expect(spyAlert).toHaveBeenCalled();
 
-        // Simular que el usuario presiona "Eliminar" en el Alert
+        // Simular que el usuario presiona "Eliminar" en el diálogo de confirmación
         const buttons = spyAlert.mock.calls[0][2] as any[];
         if (buttons && buttons[1] && buttons[1].onPress) {
             buttons[1].onPress();
@@ -176,6 +194,116 @@ describe('CoachPlanWorkoutsScreen', () => {
         });
 
         spyAlert.mockRestore();
+    });
+
+    it('Duplica el plan desde el modal de duplicar', async () => {
+        const mockPlan = { _id: 'plan123', name: 'Plan Elite', startDate: '2026-01-01', endDate: '2026-02-01', athletes: [] };
+        (api.get as jest.Mock).mockResolvedValue({ data: { plan: mockPlan } });
+        (api.post as jest.Mock).mockResolvedValue({ data: { plan: { _id: 'nuevo' } } });
+
+        const { getByTestId } = render(<AuthProvider><CoachPlanWorkoutsScreen /></AuthProvider>);
+        await waitFor(() => expect(getByTestId('duplicate-plan-btn')).toBeTruthy());
+
+        fireEvent.press(getByTestId('duplicate-plan-btn'));
+        await waitFor(() => expect(getByTestId('confirm-duplicate-plan-btn')).toBeTruthy());
+        fireEvent.press(getByTestId('confirm-duplicate-plan-btn'));
+
+        await waitFor(() => {
+            expect(api.post).toHaveBeenCalledWith('/training/plans/plan123/duplicate', expect.objectContaining({
+                name: expect.stringContaining('Copia de'),
+            }));
+        });
+    });
+
+    it('Duplica una sesión de entrenamiento', async () => {
+        const mockPlan = { _id: 'plan123', name: 'Plan Elite', athletes: [] };
+        const mockWorkouts = [{ _id: 'wk1', name: 'Sesión 1' }];
+        (api.get as jest.Mock).mockImplementation((url) => {
+            if (url.includes('/training/plans/')) return Promise.resolve({ data: { plan: mockPlan } });
+            if (url.includes('/training/workouts/plan/')) return Promise.resolve({ data: { workouts: mockWorkouts, total: 1, count: 1 } });
+            return Promise.resolve({ data: [] });
+        });
+        (api.post as jest.Mock).mockResolvedValue({ data: {} });
+
+        const spyAlert = jest.spyOn(require('react-native').Alert, 'alert');
+
+        const { getByTestId } = render(<AuthProvider><CoachPlanWorkoutsScreen /></AuthProvider>);
+        await waitFor(() => expect(getByTestId('duplicate-workout-wk1')).toBeTruthy());
+
+        fireEvent.press(getByTestId('duplicate-workout-wk1'));
+
+        expect(spyAlert).toHaveBeenCalled();
+
+        // Simular que el usuario presiona "Duplicar" en el diálogo de confirmación
+        const buttons = spyAlert.mock.calls[0][2] as any[];
+        if (buttons && buttons[1] && buttons[1].onPress) {
+            buttons[1].onPress();
+        }
+
+        await waitFor(() => {
+            expect(api.post).toHaveBeenCalledWith('/training/workouts/wk1/duplicate', {});
+        });
+
+        spyAlert.mockRestore();
+    });
+
+    it('Permite editar una sesión (nombre, fecha y hora) desde gestionar plan', async () => {
+        const mockPlan = { _id: 'plan123', name: 'Plan Elite', athletes: [] };
+        const mockWorkouts = [{ _id: 'wk1', name: 'Sesión 1', date: '2026-01-10T00:00:00.000Z', time: '10:00', estimatedDuration: 60 }];
+        (api.get as jest.Mock).mockImplementation((url) => {
+            if (url.includes('/training/plans/')) return Promise.resolve({ data: { plan: mockPlan } });
+            if (url.includes('/training/workouts/plan/')) return Promise.resolve({ data: { workouts: mockWorkouts, total: 1, count: 1 } });
+            return Promise.resolve({ data: [] });
+        });
+        (api.put as jest.Mock).mockResolvedValue({ data: { workout: {} } });
+
+        const { getByTestId, getByText } = render(<AuthProvider><CoachPlanWorkoutsScreen /></AuthProvider>);
+        await waitFor(() => expect(getByTestId('edit-workout-wk1')).toBeTruthy());
+
+        fireEvent.press(getByTestId('edit-workout-wk1'));
+
+        await waitFor(() => {
+            expect(getByText('Editar Sesión')).toBeTruthy();
+        });
+
+        fireEvent.changeText(getByTestId('create-workout-name-input'), 'Sesión 1 Editada');
+        fireEvent.changeText(getByTestId('create-workout-time-input'), '14:30');
+
+        const spyAlert = jest.spyOn(require('react-native').Alert, 'alert');
+
+        fireEvent.press(getByTestId('confirm-create-workout-btn'));
+
+        expect(spyAlert).toHaveBeenCalled();
+
+        // Simular que el usuario presiona "Guardar" en el diálogo de confirmación
+        const buttons = spyAlert.mock.calls[0][2] as any[];
+        if (buttons && buttons[1] && buttons[1].onPress) {
+            buttons[1].onPress();
+        }
+
+        await waitFor(() => {
+            expect(api.put).toHaveBeenCalledWith('/training/workouts/wk1', expect.objectContaining({
+                name: 'Sesión 1 Editada',
+                time: '14:30',
+                date: expect.stringContaining('2026-01-10'),
+            }));
+        });
+
+        spyAlert.mockRestore();
+    });
+
+    it('Navega al chat del plan', async () => {
+        const mockPlan = { _id: 'plan123', name: 'Plan Elite', athletes: [] };
+        (api.get as jest.Mock).mockResolvedValue({ data: { plan: mockPlan } });
+
+        const { getByTestId } = render(<AuthProvider><CoachPlanWorkoutsScreen /></AuthProvider>);
+        await waitFor(() => expect(getByTestId('plan-chat-btn')).toBeTruthy());
+
+        fireEvent.press(getByTestId('plan-chat-btn'));
+        expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({
+            pathname: '/coach/plan/chat',
+            params: expect.objectContaining({ planId: 'plan123' }),
+        }));
     });
 
     it('Permite eliminar una sesión de entrenamiento', async () => {
@@ -207,7 +335,7 @@ describe('CoachPlanWorkoutsScreen', () => {
 
         expect(spyAlert).toHaveBeenCalled();
 
-        // Presionar "Eliminar" en el Alert
+        // Simular que el usuario presiona "Eliminar" en el diálogo de confirmación
         const buttons = spyAlert.mock.calls[0][2] as any[];
         if (buttons && buttons[1] && buttons[1].onPress) {
             buttons[1].onPress();

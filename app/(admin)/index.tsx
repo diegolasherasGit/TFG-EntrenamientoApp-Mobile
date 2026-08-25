@@ -37,6 +37,12 @@ export default function AdminDashboard() {
                     <Text style={styles.cardDesc}>Busca y borra escaladores/as, entrenadores y entrenamientos</Text>
                 </TouchableOpacity>
 
+                <TouchableOpacity style={styles.card} onPress={() => router.push('/(admin)/photos' as Href)}>
+                    <Ionicons name="images" size={40} color={Colors.primary} />
+                    <Text style={styles.cardTitle}>Fotos de Ejercicios</Text>
+                    <Text style={styles.cardDesc}>Gestiona la biblioteca de fotos para los ejercicios</Text>
+                </TouchableOpacity>
+
                 <TouchableOpacity style={styles.card} onPress={() => router.push('/(admin)/stats')}>
                     <Ionicons name="stats-chart" size={40} color={Colors.primary} />
                     <Text style={styles.cardTitle}>Estadísticas</Text>

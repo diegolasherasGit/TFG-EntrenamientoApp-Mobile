@@ -16,6 +16,8 @@ export default function AdminLayout() {
             <Stack.Screen name="technique/index" options={{ title: 'Técnica de Ejercicios' }} />
             <Stack.Screen name="technique/create" options={{ title: 'Nuevo Video', presentation: 'modal' }} />
             <Stack.Screen name="manage" options={{ title: 'Gestionar' }} />
+            <Stack.Screen name="photos/index" options={{ title: 'Fotos de Ejercicios' }} />
+            <Stack.Screen name="photos/create" options={{ title: 'Nueva Foto', presentation: 'modal' }} />
         </Stack>
     );
 }

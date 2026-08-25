@@ -1,102 +1,109 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Alert, TextInput, Modal, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, TextInput, Modal, KeyboardAvoidingView, Platform, ScrollView, Image } from 'react-native';
+import { useToast, ToastHost } from '../../../src/context/ToastContext';
 import { Colors } from '../../../constants/theme';
 import { Ionicons } from '@expo/vector-icons';
 import api from '../../../src/api/axiosConfig';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useAppTheme } from '../../../src/context/ThemeContext';
-import { buildExercisePayload, getExerciseDisplayFields } from '../../../src/utils/training';
+import { useLocalSearchParams } from 'expo-router';
+import { useConfirm } from '../../../src/context/ConfirmContext';
+import { buildExercisePayload, getExerciseDisplayFields, normalizeExercisesForSave, formatDistance, parseDistance, ExerciseTrackingType, DistanceUnit } from '../../../src/utils/training';
 
 export default function CoachWorkoutScreen() {
     const { id } = useLocalSearchParams();
-    const router = useRouter();
-    const { activeTheme } = useAppTheme();
-    const styles = getStyles(activeTheme);
+    const confirm = useConfirm();
+    const toast = useToast();
     const [workout, setWorkout] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const [modalVisible, setModalVisible] = useState(false);
-    const [editWorkoutModalVisible, setEditWorkoutModalVisible] = useState(false);
     const [saving, setSaving] = useState(false);
-    const [savingWorkout, setSavingWorkout] = useState(false);
     const [editingIndex, setEditingIndex] = useState<number | null>(null);
-
-    // Form states for workout
-    const [editWorkoutName, setEditWorkoutName] = useState('');
-    const [editWorkoutDuration, setEditWorkoutDuration] = useState('');
 
     // Form states
     const [name, setName] = useState('');
+    const [trackingType, setTrackingType] = useState<ExerciseTrackingType>('reps');
     const [sets, setSets] = useState('');
     const [reps, setReps] = useState('');
-    const [load, setLoad] = useState('');
+    const [duration, setDuration] = useState('');
+    const [distance, setDistance] = useState('');
+    const [distanceUnit, setDistanceUnit] = useState<DistanceUnit>('metros');
+    const [intensityType, setIntensityType] = useState('');
+    const [intensityValue, setIntensityValue] = useState('');
+    const [restTime, setRestTime] = useState('');
+    const [load, setLoad] = useState(''); // Legacy
     const [notes, setNotes] = useState('');
+    const [techniqueVideoId, setTechniqueVideoId] = useState<string | null>(null);
+    const [exercisePhotoId, setExercisePhotoId] = useState<string | null>(null);
+
+    // Videoteca y biblioteca de fotos para asociar al ejercicio
+    const [videos, setVideos] = useState<any[]>([]);
+    const [photos, setPhotos] = useState<any[]>([]);
+    const [videoPickerVisible, setVideoPickerVisible] = useState(false);
+    const [photoPickerVisible, setPhotoPickerVisible] = useState(false);
+    const selectedVideo = videos.find(v => v._id === techniqueVideoId);
+    const selectedPhoto = photos.find(p => p._id === exercisePhotoId);
 
     useEffect(() => {
-        if (id) fetchWorkout();
+        if (id) {
+            fetchWorkout();
+            fetchLibraries();
+        }
     }, [id]);
+
+    const fetchLibraries = async () => {
+        // Ambas bibliotecas son opcionales: si fallan, los selectores quedan vacíos
+        try {
+            const res = await api.get('/technique-videos');
+            setVideos(res?.data?.data?.videos || []);
+        } catch (error) {
+            console.warn('No se pudo cargar la videoteca:', error);
+        }
+        try {
+            const res = await api.get('/exercise-photos');
+            setPhotos(res?.data?.data?.photos || []);
+        } catch (error) {
+            console.warn('No se pudo cargar la biblioteca de fotos:', error);
+        }
+    };
 
     const fetchWorkout = async () => {
         try {
             setLoading(true);
             const res = await api.get(`/training/workouts/${id}`);
             setWorkout(res.data);
-            setEditWorkoutName(res.data.name || '');
-            setEditWorkoutDuration(res.data.estimatedDuration ? res.data.estimatedDuration.toString() : '60');
         } catch (error) {
             console.error(error);
-            Alert.alert('Error', 'No se pudo cargar la sesión.');
+            toast.error('Vaya...', 'No hemos podido cargar la sesión. Inténtalo de nuevo en un momento.');
         } finally {
             setLoading(false);
         }
     };
 
-    const handleUpdateWorkout = async () => {
-        if (!editWorkoutName.trim()) {
-            Alert.alert('Error', 'El nombre es obligatorio.');
-            return;
-        }
-        setSavingWorkout(true);
-        try {
-            const payload = {
-                name: editWorkoutName,
-                estimatedDuration: editWorkoutDuration ? parseInt(editWorkoutDuration, 10) : 60
-            };
-            const res = await api.put(`/training/workouts/${id}`, payload);
-            setWorkout(res.data.workout);
-            setEditWorkoutModalVisible(false);
-        } catch (error) {
-            console.error('Error updating workout:', error);
-            Alert.alert('Error', 'No se pudo actualizar la sesión.');
-        } finally {
-            setSavingWorkout(false);
-        }
-    };
-
-    const handleDuplicateWorkout = async () => {
-        Alert.alert('Duplicar Sesión', '¿Deseas crear una copia de esta sesión?', [
-            { text: 'Cancelar', style: 'cancel' },
-            {
-                text: 'Duplicar', onPress: async () => {
-                    try {
-                        const res = await api.post(`/training/workouts/${id}/duplicate`, {});
-                        Alert.alert('Éxito', 'Sesión duplicada correctamente.');
-                        router.replace(`/coach/workout/${res.data.workout._id || res.data.workout.id}`);
-                    } catch (error) {
-                        console.error('Error duplicating workout:', error);
-                        Alert.alert('Error', 'No se pudo duplicar la sesión.');
-                    }
-                }
-            }
-        ]);
-    };
-
     const handleSaveExercise = async () => {
         if (!name.trim()) {
-            Alert.alert('Error', 'El nombre del ejercicio es obligatorio.');
+            toast.error('Te falta el nombre', 'Escribe el nombre del ejercicio para añadirlo.');
             return;
         }
 
-        const exerciseData = buildExercisePayload({ name, sets, reps, load, notes });
+        if (trackingType === 'reps') {
+            if (!(parseInt(sets, 10) > 0) || !(parseInt(reps, 10) > 0)) {
+                toast.error('Faltan series o repeticiones', 'Indica cuántas series y repeticiones tiene el ejercicio.');
+                return;
+            }
+        } else if (trackingType === 'time') {
+            if (!(parseInt(sets, 10) > 0) || !duration.trim()) {
+                toast.error('Faltan series o duración', 'Indica cuántas series y la duración del ejercicio.');
+                return;
+            }
+        } else if (trackingType === 'distance') {
+            if (!distance.trim()) {
+                toast.error('Falta la distancia', 'Indica la distancia del ejercicio.');
+                return;
+            }
+        }
+
+        const exerciseData = buildExercisePayload({
+            name, trackingType, sets, reps, duration, distance: formatDistance(distance, distanceUnit), intensityType, intensityValue, restTime, load, notes, techniqueVideoId, exercisePhotoId
+        });
 
         let updatedExercises = [...(workout.exercises || [])];
         if (editingIndex !== null) {
@@ -111,37 +118,48 @@ export default function CoachWorkoutScreen() {
     const handleEditExercise = (index: number) => {
         const ex = getExerciseDisplayFields(workout.exercises[index]);
         setName(ex.name);
+        setTrackingType((ex.trackingType as ExerciseTrackingType) || 'reps');
         setSets(ex.sets ? ex.sets.toString() : '');
         setReps(ex.reps ? ex.reps.toString() : '');
+        setDuration(ex.duration || '');
+        const parsedDistance = parseDistance(ex.distance || '');
+        setDistance(parsedDistance.value);
+        setDistanceUnit(parsedDistance.unit);
+        setIntensityType(ex.intensityType || '');
+        setIntensityValue(ex.intensityValue || '');
+        setRestTime(ex.restTime || '');
         setLoad(ex.load || '');
         setNotes(ex.notes || '');
+        setTechniqueVideoId(ex.techniqueVideo?._id ?? ex.techniqueVideo ?? null);
+        setExercisePhotoId(ex.exercisePhoto?._id ?? ex.exercisePhoto ?? null);
         setEditingIndex(index);
         setModalVisible(true);
     };
 
-    const handleDeleteExercise = (index: number) => {
-        Alert.alert('Confirmar', '¿Seguro que deseas eliminar este ejercicio?', [
-            { text: 'Cancelar', style: 'cancel' },
-            {
-                text: 'Eliminar', style: 'destructive', onPress: () => {
-                    const updatedExercises = [...workout.exercises];
-                    updatedExercises.splice(index, 1);
-                    updateWorkoutExercises(updatedExercises);
-                }
-            }
-        ]);
+    const handleDeleteExercise = async (index: number) => {
+        const ok = await confirm({
+            title: 'Eliminar ejercicio',
+            message: '¿Seguro que quieres eliminar este ejercicio?',
+            confirmText: 'Eliminar',
+            destructive: true,
+            icon: 'trash-outline',
+        });
+        if (!ok) return;
+        const updatedExercises = [...workout.exercises];
+        updatedExercises.splice(index, 1);
+        updateWorkoutExercises(updatedExercises);
     };
 
     const updateWorkoutExercises = async (exercises: any[]) => {
         setSaving(true);
         try {
-            const res = await api.put(`/training/workouts/${id}`, { exercises });
+            const res = await api.put(`/training/workouts/${id}`, { exercises: normalizeExercisesForSave(exercises) });
             setWorkout(res.data.workout);
             setModalVisible(false);
             resetForm();
         } catch (error) {
             console.error('Error updating exercises:', error);
-            Alert.alert('Error', 'No se pudieron guardar los ejercicios.');
+            toast.error('No se pudo guardar', 'No hemos podido guardar los ejercicios. Inténtalo de nuevo.');
         } finally {
             setSaving(false);
         }
@@ -149,10 +167,19 @@ export default function CoachWorkoutScreen() {
 
     const resetForm = () => {
         setName('');
+        setTrackingType('reps');
         setSets('');
         setReps('');
+        setDuration('');
+        setDistance('');
+        setDistanceUnit('metros');
+        setIntensityType('');
+        setIntensityValue('');
+        setRestTime('');
         setLoad('');
         setNotes('');
+        setTechniqueVideoId(null);
+        setExercisePhotoId(null);
         setEditingIndex(null);
     };
 
@@ -160,16 +187,78 @@ export default function CoachWorkoutScreen() {
         const ex = getExerciseDisplayFields(item);
         return (
         <View style={styles.exerciseCard}>
+            <View style={styles.exerciseIconContainer}>
+                <Ionicons name="fitness" size={24} color="#fff" />
+            </View>
             <View style={styles.exerciseContent}>
-                <Text style={styles.exerciseName}>{ex.name}</Text>
-                <Text style={styles.exerciseDetails}>
-                    {ex.sets} series x {ex.reps} reps | Carga: {ex.load}
-                </Text>
+                <Text style={styles.exerciseName} numberOfLines={2}>{ex.name}</Text>
+                <View style={styles.exerciseStats}>
+                    {ex.trackingType === 'reps' && (
+                        <>
+                            <View style={styles.statBadge}>
+                                <Ionicons name="repeat" size={14} color={Colors.primary} />
+                                <Text style={styles.statText}>{ex.sets} x {ex.reps}</Text>
+                            </View>
+                            {(ex.intensityValue || ex.load) ? (
+                                <View style={styles.statBadge}>
+                                    <Ionicons name="barbell" size={14} color={Colors.secondary} />
+                                    <Text style={styles.statText}>{ex.intensityType ? `${ex.intensityType} ` : ''}{ex.intensityValue || ex.load}</Text>
+                                </View>
+                            ) : null}
+                        </>
+                    )}
+                    {ex.trackingType === 'time' && (
+                        <>
+                            <View style={styles.statBadge}>
+                                <Ionicons name="time-outline" size={14} color={Colors.primary} />
+                                <Text style={styles.statText}>{ex.sets} x {ex.duration}</Text>
+                            </View>
+                            {ex.intensityValue ? (
+                                <View style={styles.statBadge}>
+                                    <Ionicons name="barbell" size={14} color={Colors.secondary} />
+                                    <Text style={styles.statText}>{ex.intensityType ? `${ex.intensityType} ` : ''}{ex.intensityValue}</Text>
+                                </View>
+                            ) : null}
+                        </>
+                    )}
+                    {ex.trackingType === 'distance' && (
+                        <>
+                            <View style={styles.statBadge}>
+                                <Ionicons name="walk-outline" size={14} color={Colors.primary} />
+                                <Text style={styles.statText}>{ex.distance}</Text>
+                            </View>
+                            {ex.duration ? (
+                                <View style={styles.statBadge}>
+                                    <Ionicons name="time-outline" size={14} color={Colors.secondary} />
+                                    <Text style={styles.statText}>{ex.duration}</Text>
+                                </View>
+                            ) : null}
+                        </>
+                    )}
+                    {ex.restTime ? (
+                        <View style={styles.statBadge}>
+                            <Ionicons name="pause-circle-outline" size={14} color={Colors.secondary} />
+                            <Text style={styles.statText}>{ex.restTime}</Text>
+                        </View>
+                    ) : null}
+                    {ex.techniqueVideo ? (
+                        <View style={styles.statBadge}>
+                            <Ionicons name="videocam" size={14} color={Colors.primary} />
+                            <Text style={styles.statText}>Técnica</Text>
+                        </View>
+                    ) : null}
+                    {ex.exercisePhoto ? (
+                        <View style={styles.statBadge}>
+                            <Ionicons name="image" size={14} color={Colors.primary} />
+                            <Text style={styles.statText}>Foto</Text>
+                        </View>
+                    ) : null}
+                </View>
                 {ex.notes ? <Text style={styles.exerciseNotes}>{ex.notes}</Text> : null}
             </View>
-            <View style={{flexDirection: 'row', alignItems: 'center'}}>
+            <View style={styles.cardActions}>
                 <TouchableOpacity testID={`edit-exercise-${index}`} style={styles.editButton} onPress={() => handleEditExercise(index)}>
-                    <Ionicons name="pencil" size={20} color={Colors[activeTheme].primary} />
+                    <Ionicons name="pencil" size={20} color={Colors.primary} />
                 </TouchableOpacity>
                 <TouchableOpacity testID={`delete-exercise-${index}`} style={styles.deleteButton} onPress={() => handleDeleteExercise(index)}>
                     <Ionicons name="trash-outline" size={20} color="#f44336" />
@@ -182,7 +271,7 @@ export default function CoachWorkoutScreen() {
     if (loading) {
         return (
             <View style={styles.centerContainer}>
-                <ActivityIndicator size="large" color={Colors[activeTheme].primary} />
+                <ActivityIndicator size="large" color={Colors.primary} />
             </View>
         );
     }
@@ -196,14 +285,6 @@ export default function CoachWorkoutScreen() {
                         {workout?.exercises?.length || 0} ejercicios • {workout?.estimatedDuration || 60} min
                     </Text>
                 </View>
-                <View style={{flexDirection: 'row', alignItems: 'center'}}>
-                    <TouchableOpacity testID="duplicate-workout-btn" onPress={handleDuplicateWorkout} style={{ padding: 5, marginRight: 15 }}>
-                        <Ionicons name="copy-outline" size={24} color="#4CAF50" />
-                    </TouchableOpacity>
-                    <TouchableOpacity testID="edit-workout-btn" onPress={() => setEditWorkoutModalVisible(true)} style={{ padding: 5 }}>
-                        <Ionicons name="pencil" size={24} color={Colors[activeTheme].primary} />
-                    </TouchableOpacity>
-                </View>
             </View>
 
             <FlatList
@@ -211,11 +292,40 @@ export default function CoachWorkoutScreen() {
                 keyExtractor={(_, index) => `ex-${index}`}
                 renderItem={renderItem}
                 contentContainerStyle={styles.listContent}
-                ListEmptyComponent={<Text style={styles.emptyText}>No hay ejercicios añadidos. ¡Añade el primero!</Text>}
+                showsVerticalScrollIndicator={false}
+                ListHeaderComponent={
+                    <View style={styles.attendeesCard}>
+                        <View style={styles.attendeesHeader}>
+                            <Ionicons name="people" size={18} color={Colors.primary} />
+                            <Text style={styles.attendeesTitle}>
+                                Escaladores/as apuntados ({workout?.attendees?.length || 0})
+                            </Text>
+                        </View>
+                        {(workout?.attendees?.length || 0) === 0 ? (
+                            <Text style={styles.attendeesEmpty}>Aún no se ha apuntado ningún escalador/a.</Text>
+                        ) : (
+                            <View style={styles.attendeesList}>
+                                {workout.attendees.map((a: any) => (
+                                    <View key={a._id} style={styles.attendeeChip}>
+                                        <Ionicons name="person-circle-outline" size={18} color={Colors.primary} />
+                                        <Text style={styles.attendeeName} numberOfLines={1}>{a.name}</Text>
+                                    </View>
+                                ))}
+                            </View>
+                        )}
+                    </View>
+                }
+                ListEmptyComponent={
+                    <View style={styles.emptySection}>
+                        <Ionicons name="fitness-outline" size={64} color={Colors.icon} style={{ opacity: 0.5, marginBottom: 16 }} />
+                        <Text style={styles.emptyTitle}>Sin ejercicios</Text>
+                        <Text style={styles.emptyText}>Añade el primer ejercicio para empezar</Text>
+                    </View>
+                }
             />
 
             <TouchableOpacity testID="add-exercise-fab" style={styles.fab} onPress={() => setModalVisible(true)}>
-                <Ionicons name="add" size={30} color="#fff" />
+                <Ionicons name="add" size={28} color="#fff" />
             </TouchableOpacity>
 
             <Modal
@@ -229,42 +339,206 @@ export default function CoachWorkoutScreen() {
                         <View style={styles.modalHeader}>
                             <Text style={styles.modalTitle}>{editingIndex !== null ? 'Editar Ejercicio' : 'Añadir Ejercicio'}</Text>
                             <TouchableOpacity onPress={() => { setModalVisible(false); resetForm(); }}>
-                                <Ionicons name="close" size={24} color={Colors[activeTheme].icon} />
+                                <Ionicons name="close" size={24} color={Colors.icon} />
                             </TouchableOpacity>
                         </View>
 
                         <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
+                            <Text style={styles.requiredHint}>Los campos con * son obligatorios; el resto son opcionales.</Text>
                             <View style={styles.inputGroup}>
                                 <Text style={styles.label}>Nombre del ejercicio *</Text>
-                                <TextInput testID="exercise-name-input" style={styles.input} placeholder="Ej. Dominadas" placeholderTextColor={Colors[activeTheme].icon} value={name} onChangeText={setName} />
-                            </View>
-
-                            <View style={styles.row}>
-                                <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-                                    <Text style={styles.label}>Series</Text>
-                                    <TextInput testID="exercise-sets-input" style={styles.input} placeholder="3" placeholderTextColor={Colors[activeTheme].icon} keyboardType="numeric" value={sets} onChangeText={setSets} />
-                                </View>
-                                <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-                                    <Text style={styles.label}>Repeticiones</Text>
-                                    <TextInput testID="exercise-reps-input" style={styles.input} placeholder="10" placeholderTextColor={Colors[activeTheme].icon} keyboardType="numeric" value={reps} onChangeText={setReps} />
+                                <View style={styles.inputWithIcon}>
+                                    <Ionicons name="fitness" size={20} color={Colors.icon} style={styles.inputIcon} />
+                                    <TextInput testID="exercise-name-input" style={styles.inputWithIconText} placeholder="Ej. Dominadas" placeholderTextColor={Colors.icon} value={name} onChangeText={setName} maxLength={100} />
                                 </View>
                             </View>
 
-                            <View style={styles.inputGroup}>
-                                <Text style={styles.label}>Carga / RPE</Text>
-                                <TextInput style={styles.input} placeholder="Ej. 20kg o RPE 8" placeholderTextColor={Colors[activeTheme].icon} value={load} onChangeText={setLoad} />
+                            <View style={styles.typeSelector}>
+                                <TouchableOpacity 
+                                    style={[styles.typeOption, trackingType === 'reps' && styles.typeOptionActive]} 
+                                    onPress={() => setTrackingType('reps')}
+                                >
+                                    <Text style={[styles.typeOptionText, trackingType === 'reps' && styles.typeOptionTextActive]}>Repeticiones</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity 
+                                    style={[styles.typeOption, trackingType === 'time' && styles.typeOptionActive]} 
+                                    onPress={() => setTrackingType('time')}
+                                >
+                                    <Text style={[styles.typeOptionText, trackingType === 'time' && styles.typeOptionTextActive]}>Tiempo</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity 
+                                    style={[styles.typeOption, trackingType === 'distance' && styles.typeOptionActive]} 
+                                    onPress={() => setTrackingType('distance')}
+                                >
+                                    <Text style={[styles.typeOptionText, trackingType === 'distance' && styles.typeOptionTextActive]}>Distancia</Text>
+                                </TouchableOpacity>
                             </View>
 
+                            {trackingType === 'reps' && (
+                                <>
+                                    <View style={styles.row}>
+                                        <View style={[styles.inputGroup, { flex: 1, marginRight: 12 }]}>
+                                            <Text style={styles.label}>Series *</Text>
+                                            <View style={styles.inputWithIcon}>
+                                                <Ionicons name="layers-outline" size={20} color={Colors.icon} style={styles.inputIcon} />
+                                                <TextInput testID="exercise-sets-input" style={styles.inputWithIconText} placeholder="3" placeholderTextColor={Colors.icon} keyboardType="numeric" value={sets} onChangeText={setSets} maxLength={4} />
+                                            </View>
+                                        </View>
+                                        <View style={[styles.inputGroup, { flex: 1, marginLeft: 12 }]}>
+                                            <Text style={styles.label}>Repeticiones *</Text>
+                                            <View style={styles.inputWithIcon}>
+                                                <Ionicons name="repeat" size={20} color={Colors.icon} style={styles.inputIcon} />
+                                                <TextInput testID="exercise-reps-input" style={styles.inputWithIconText} placeholder="10" placeholderTextColor={Colors.icon} keyboardType="numeric" value={reps} onChangeText={setReps} maxLength={4} />
+                                            </View>
+                                        </View>
+                                    </View>
+                                    <View style={styles.row}>
+                                        <View style={[styles.inputGroup, { flex: 1, marginRight: 12 }]}>
+                                            <Text style={styles.label}>Intensidad (opcional)</Text>
+                                            <View style={styles.inputWithIcon}>
+                                                <Ionicons name="barbell" size={20} color={Colors.icon} style={styles.inputIcon} />
+                                                <TextInput style={styles.inputWithIconText} placeholder="Ej. 20kg" placeholderTextColor={Colors.icon} value={intensityValue} onChangeText={setIntensityValue} maxLength={50} />
+                                            </View>
+                                        </View>
+                                        <View style={[styles.inputGroup, { flex: 1, marginLeft: 12 }]}>
+                                            <Text style={styles.label}>Descanso (opcional)</Text>
+                                            <View style={styles.inputWithIcon}>
+                                                <Ionicons name="timer-outline" size={20} color={Colors.icon} style={styles.inputIcon} />
+                                                <TextInput style={styles.inputWithIconText} placeholder="90s" placeholderTextColor={Colors.icon} value={restTime} onChangeText={setRestTime} maxLength={50} />
+                                            </View>
+                                        </View>
+                                    </View>
+                                </>
+                            )}
+
+                            {trackingType === 'time' && (
+                                <>
+                                    <View style={styles.row}>
+                                        <View style={[styles.inputGroup, { flex: 1, marginRight: 12 }]}>
+                                            <Text style={styles.label}>Series *</Text>
+                                            <View style={styles.inputWithIcon}>
+                                                <Ionicons name="layers-outline" size={20} color={Colors.icon} style={styles.inputIcon} />
+                                                <TextInput style={styles.inputWithIconText} placeholder="3" placeholderTextColor={Colors.icon} keyboardType="numeric" value={sets} onChangeText={setSets} maxLength={4} />
+                                            </View>
+                                        </View>
+                                        <View style={[styles.inputGroup, { flex: 1, marginLeft: 12 }]}>
+                                            <Text style={styles.label}>Duración *</Text>
+                                            <View style={styles.inputWithIcon}>
+                                                <Ionicons name="time-outline" size={20} color={Colors.icon} style={styles.inputIcon} />
+                                                <TextInput style={styles.inputWithIconText} placeholder="60s" placeholderTextColor={Colors.icon} value={duration} onChangeText={setDuration} maxLength={50} />
+                                            </View>
+                                        </View>
+                                    </View>
+                                    <View style={styles.row}>
+                                        <View style={[styles.inputGroup, { flex: 1, marginRight: 12 }]}>
+                                            <Text style={styles.label}>Lastre (opcional)</Text>
+                                            <View style={styles.inputWithIcon}>
+                                                <Ionicons name="barbell" size={20} color={Colors.icon} style={styles.inputIcon} />
+                                                <TextInput style={styles.inputWithIconText} placeholder="+10kg" placeholderTextColor={Colors.icon} value={intensityValue} onChangeText={setIntensityValue} maxLength={50} />
+                                            </View>
+                                        </View>
+                                        <View style={[styles.inputGroup, { flex: 1, marginLeft: 12 }]}>
+                                            <Text style={styles.label}>Descanso (opcional)</Text>
+                                            <View style={styles.inputWithIcon}>
+                                                <Ionicons name="timer-outline" size={20} color={Colors.icon} style={styles.inputIcon} />
+                                                <TextInput style={styles.inputWithIconText} placeholder="45s" placeholderTextColor={Colors.icon} value={restTime} onChangeText={setRestTime} maxLength={50} />
+                                            </View>
+                                        </View>
+                                    </View>
+                                </>
+                            )}
+
+                            {trackingType === 'distance' && (
+                                <>
+                                    <View style={styles.typeSelector}>
+                                        <TouchableOpacity
+                                            style={[styles.typeOption, distanceUnit === 'metros' && styles.typeOptionActive]}
+                                            onPress={() => setDistanceUnit('metros')}
+                                        >
+                                            <Text style={[styles.typeOptionText, distanceUnit === 'metros' && styles.typeOptionTextActive]}>Metros</Text>
+                                        </TouchableOpacity>
+                                        <TouchableOpacity
+                                            style={[styles.typeOption, distanceUnit === 'movimientos' && styles.typeOptionActive]}
+                                            onPress={() => setDistanceUnit('movimientos')}
+                                        >
+                                            <Text style={[styles.typeOptionText, distanceUnit === 'movimientos' && styles.typeOptionTextActive]}>Movimientos</Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                    <View style={styles.row}>
+                                        <View style={[styles.inputGroup, { flex: 1, marginRight: 12 }]}>
+                                            <Text style={styles.label}>{distanceUnit === 'movimientos' ? 'Movimientos *' : 'Metros *'}</Text>
+                                            <View style={styles.inputWithIcon}>
+                                                <Ionicons name="walk-outline" size={20} color={Colors.icon} style={styles.inputIcon} />
+                                                <TextInput style={styles.inputWithIconText} placeholder={distanceUnit === 'movimientos' ? '12' : '50'} placeholderTextColor={Colors.icon} keyboardType="numeric" value={distance} onChangeText={setDistance} maxLength={6} />
+                                            </View>
+                                        </View>
+                                        <View style={[styles.inputGroup, { flex: 1, marginLeft: 12 }]}>
+                                            <Text style={styles.label}>Tiempo Objetivo (opcional)</Text>
+                                            <View style={styles.inputWithIcon}>
+                                                <Ionicons name="time-outline" size={20} color={Colors.icon} style={styles.inputIcon} />
+                                                <TextInput style={styles.inputWithIconText} placeholder="25m" placeholderTextColor={Colors.icon} value={duration} onChangeText={setDuration} maxLength={50} />
+                                            </View>
+                                        </View>
+                                    </View>
+                                    <View style={styles.inputGroup}>
+                                        <Text style={styles.label}>Descanso (opcional)</Text>
+                                        <View style={styles.inputWithIcon}>
+                                            <Ionicons name="timer-outline" size={20} color={Colors.icon} style={styles.inputIcon} />
+                                            <TextInput style={styles.inputWithIconText} placeholder="120s" placeholderTextColor={Colors.icon} value={restTime} onChangeText={setRestTime} maxLength={50} />
+                                        </View>
+                                    </View>
+                                </>
+                            )}
+
                             <View style={styles.inputGroup}>
-                                <Text style={styles.label}>Notas</Text>
+                                <Text style={styles.label}>Notas (opcional)</Text>
                                 <TextInput
-                                    style={[styles.input, { height: 80, textAlignVertical: 'top' }]}
-                                    placeholder="Ej. Descanso de 2 min"
-                                    placeholderTextColor={Colors[activeTheme].icon}
+                                    style={[styles.input, { height: 72, textAlignVertical: 'top' }]}
+                                    placeholder="Ej. Descanso de 2 min entre series"
+                                    placeholderTextColor={Colors.icon}
                                     multiline
+                                    maxLength={2000}
                                     value={notes}
                                     onChangeText={setNotes}
                                 />
+                            </View>
+
+                            <View style={styles.inputGroup}>
+                                <Text style={styles.label}>Vídeo de técnica (opcional)</Text>
+                                <TouchableOpacity
+                                    testID="exercise-video-picker-btn"
+                                    style={styles.inputWithIcon}
+                                    onPress={() => setVideoPickerVisible(true)}
+                                    activeOpacity={0.7}
+                                >
+                                    <Ionicons name="videocam-outline" size={20} color={Colors.icon} style={styles.inputIcon} />
+                                    <Text
+                                        style={[styles.inputWithIconText, !selectedVideo && { color: Colors.icon }]}
+                                        numberOfLines={1}
+                                    >
+                                        {selectedVideo ? selectedVideo.title : 'Sin vídeo'}
+                                    </Text>
+                                    <Ionicons name="chevron-down" size={18} color={Colors.icon} />
+                                </TouchableOpacity>
+                            </View>
+
+                            <View style={styles.inputGroup}>
+                                <Text style={styles.label}>Foto del ejercicio (opcional)</Text>
+                                <TouchableOpacity
+                                    testID="exercise-photo-picker-btn"
+                                    style={styles.inputWithIcon}
+                                    onPress={() => setPhotoPickerVisible(true)}
+                                    activeOpacity={0.7}
+                                >
+                                    <Ionicons name="image-outline" size={20} color={Colors.icon} style={styles.inputIcon} />
+                                    <Text
+                                        style={[styles.inputWithIconText, !selectedPhoto && { color: Colors.icon }]}
+                                        numberOfLines={1}
+                                    >
+                                        {selectedPhoto ? selectedPhoto.title : 'Sin foto'}
+                                    </Text>
+                                    <Ionicons name="chevron-down" size={18} color={Colors.icon} />
+                                </TouchableOpacity>
                             </View>
 
                             <TouchableOpacity testID="save-exercise-btn" style={styles.saveButton} onPress={handleSaveExercise} disabled={saving}>
@@ -273,97 +547,230 @@ export default function CoachWorkoutScreen() {
                         </ScrollView>
                     </View>
                 </KeyboardAvoidingView>
+                <ToastHost />
+
+                {/* Selector de vídeo de técnica: segundo Modal apilado sobre el de ejercicio */}
+                <Modal
+                    animationType="fade"
+                    transparent={true}
+                    visible={videoPickerVisible}
+                    onRequestClose={() => setVideoPickerVisible(false)}
+                >
+                    <TouchableOpacity
+                        style={styles.pickerOverlay}
+                        activeOpacity={1}
+                        onPress={() => setVideoPickerVisible(false)}
+                    >
+                        <View style={styles.pickerCard} onStartShouldSetResponder={() => true}>
+                            <Text style={styles.pickerTitle}>Vídeo de técnica</Text>
+                            <ScrollView style={{ maxHeight: 380 }}>
+                                <TouchableOpacity
+                                    testID="video-option-none"
+                                    style={styles.pickerOption}
+                                    onPress={() => { setTechniqueVideoId(null); setVideoPickerVisible(false); }}
+                                >
+                                    <Ionicons name="close-circle-outline" size={22} color={Colors.icon} />
+                                    <Text style={styles.pickerOptionText}>Sin vídeo</Text>
+                                    {!techniqueVideoId && <Ionicons name="checkmark" size={20} color={Colors.primary} />}
+                                </TouchableOpacity>
+                                {videos.map((video) => (
+                                    <TouchableOpacity
+                                        key={video._id}
+                                        testID={`video-option-${video._id}`}
+                                        style={styles.pickerOption}
+                                        onPress={() => { setTechniqueVideoId(video._id); setVideoPickerVisible(false); }}
+                                    >
+                                        <Ionicons name="play-circle-outline" size={22} color={Colors.primary} />
+                                        <Text style={styles.pickerOptionText} numberOfLines={1}>{video.title}</Text>
+                                        {techniqueVideoId === video._id && <Ionicons name="checkmark" size={20} color={Colors.primary} />}
+                                    </TouchableOpacity>
+                                ))}
+                            </ScrollView>
+                        </View>
+                    </TouchableOpacity>
+                </Modal>
+
+                {/* Selector de foto del ejercicio: mismo patrón que el de vídeos */}
+                <Modal
+                    animationType="fade"
+                    transparent={true}
+                    visible={photoPickerVisible}
+                    onRequestClose={() => setPhotoPickerVisible(false)}
+                >
+                    <TouchableOpacity
+                        style={styles.pickerOverlay}
+                        activeOpacity={1}
+                        onPress={() => setPhotoPickerVisible(false)}
+                    >
+                        <View style={styles.pickerCard} onStartShouldSetResponder={() => true}>
+                            <Text style={styles.pickerTitle}>Foto del ejercicio</Text>
+                            <ScrollView style={{ maxHeight: 380 }}>
+                                <TouchableOpacity
+                                    testID="photo-option-none"
+                                    style={styles.pickerOption}
+                                    onPress={() => { setExercisePhotoId(null); setPhotoPickerVisible(false); }}
+                                >
+                                    <Ionicons name="close-circle-outline" size={22} color={Colors.icon} />
+                                    <Text style={styles.pickerOptionText}>Sin foto</Text>
+                                    {!exercisePhotoId && <Ionicons name="checkmark" size={20} color={Colors.primary} />}
+                                </TouchableOpacity>
+                                {photos.map((photo) => (
+                                    <TouchableOpacity
+                                        key={photo._id}
+                                        testID={`photo-option-${photo._id}`}
+                                        style={styles.pickerOption}
+                                        onPress={() => { setExercisePhotoId(photo._id); setPhotoPickerVisible(false); }}
+                                    >
+                                        <Image source={{ uri: photo.imageUrl }} style={styles.pickerThumbnail} resizeMode="cover" />
+                                        <Text style={styles.pickerOptionText} numberOfLines={1}>{photo.title}</Text>
+                                        {exercisePhotoId === photo._id && <Ionicons name="checkmark" size={20} color={Colors.primary} />}
+                                    </TouchableOpacity>
+                                ))}
+                            </ScrollView>
+                        </View>
+                    </TouchableOpacity>
+                </Modal>
             </Modal>
 
-            {/* Modal para editar la sesión (metadata) */}
-            <Modal
-                animationType="slide"
-                transparent={true}
-                visible={editWorkoutModalVisible}
-                onRequestClose={() => setEditWorkoutModalVisible(false)}
-            >
-                <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={Platform.OS === 'ios' ? 60 : 0} style={styles.modalOverlay}>
-                    <View style={styles.modalContent}>
-                        <View style={styles.modalHeader}>
-                            <Text style={styles.modalTitle}>Editar Sesión</Text>
-                            <TouchableOpacity onPress={() => setEditWorkoutModalVisible(false)}>
-                                <Ionicons name="close" size={24} color={Colors[activeTheme].icon} />
-                            </TouchableOpacity>
-                        </View>
-                        <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
-                            <View style={styles.inputGroup}>
-                                <Text style={styles.label}>Nombre de la Sesión *</Text>
-                                <TextInput style={styles.input} placeholder="Ej. Día de Pierna" placeholderTextColor={Colors[activeTheme].icon} value={editWorkoutName} onChangeText={setEditWorkoutName} />
-                            </View>
-                            <View style={styles.inputGroup}>
-                                <Text style={styles.label}>Duración Estimada (minutos)</Text>
-                                <TextInput style={styles.input} placeholder="60" placeholderTextColor={Colors[activeTheme].icon} keyboardType="numeric" value={editWorkoutDuration} onChangeText={setEditWorkoutDuration} />
-                            </View>
-                            <TouchableOpacity testID="save-workout-metadata-btn" style={styles.saveButton} onPress={handleUpdateWorkout} disabled={savingWorkout}>
-                                {savingWorkout ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveButtonText}>Guardar Cambios</Text>}
-                            </TouchableOpacity>
-                        </ScrollView>
-                    </View>
-                </KeyboardAvoidingView>
-            </Modal>
         </View>
     );
 }
 
-const getStyles = (theme: 'light' | 'dark') => StyleSheet.create({
-    container: { flex: 1, backgroundColor: Colors[theme].surface },
+const styles = StyleSheet.create({
+    container: { flex: 1, backgroundColor: Colors.surface },
     centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-    header: { padding: 24, backgroundColor: Colors[theme].background, borderBottomWidth: 1, borderColor: Colors[theme].border, flexDirection: 'row', alignItems: 'center' },
-    title: { fontSize: 24, fontWeight: '800', color: Colors[theme].text },
-    subtitle: { fontSize: 14, color: Colors[theme].icon, marginTop: 4 },
+    header: { padding: 24, backgroundColor: Colors.background, borderBottomWidth: 1, borderColor: Colors.border, flexDirection: 'row', alignItems: 'center' },
+    title: { fontSize: 28, fontWeight: '800', color: Colors.text, letterSpacing: -0.3 },
+    subtitle: { fontSize: 14, color: Colors.icon, marginTop: 4, fontWeight: '500' },
     listContent: { padding: 16, paddingBottom: 100 },
+    attendeesCard: {
+        backgroundColor: Colors.background,
+        borderRadius: 14,
+        borderWidth: 1,
+        borderColor: Colors.border,
+        padding: 16,
+        marginBottom: 16,
+    },
+    attendeesHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
+    attendeesTitle: { fontSize: 16, fontWeight: '800', color: Colors.text },
+    attendeesEmpty: { fontSize: 14, color: Colors.icon },
+    attendeesList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    attendeeChip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        backgroundColor: '#e8f5fd',
+        paddingHorizontal: 10,
+        paddingVertical: 7,
+        borderRadius: 20,
+        maxWidth: '100%',
+    },
+    attendeeName: { fontSize: 13, fontWeight: '700', color: Colors.text, flexShrink: 1 },
     exerciseCard: {
-        backgroundColor: Colors[theme].background,
-        borderRadius: 12,
-        marginBottom: 12,
+        backgroundColor: Colors.background,
+        borderRadius: 16,
+        marginBottom: 16,
         padding: 16,
         flexDirection: 'row',
         alignItems: 'center',
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.05,
-        shadowRadius: 3,
-        elevation: 2,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.08,
+        shadowRadius: 8,
+        elevation: 3,
+    },
+    exerciseIconContainer: {
+        width: 52,
+        height: 52,
+        borderRadius: 14,
+        backgroundColor: Colors.primary,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginRight: 16,
     },
     exerciseContent: { flex: 1 },
-    exerciseName: { fontSize: 16, fontWeight: '700', color: Colors[theme].text, marginBottom: 4 },
-    exerciseDetails: { fontSize: 13, color: Colors[theme].primary, fontWeight: '600', marginBottom: 2 },
-    exerciseNotes: { fontSize: 12, color: Colors[theme].icon, fontStyle: 'italic' },
-    editButton: { padding: 8, borderRadius: 8, backgroundColor: 'rgba(33, 150, 243, 0.1)', marginRight: 8 },
-    deleteButton: { padding: 8, borderRadius: 8, backgroundColor: 'rgba(244, 67, 54, 0.1)' },
+    exerciseName: { fontSize: 16, fontWeight: '700', color: Colors.text, marginBottom: 8 },
+    exerciseStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
+    statBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: 'rgba(0,0,0,0.05)',
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 8,
+    },
+    statText: { fontSize: 12, fontWeight: '600', color: Colors.text, marginLeft: 4 },
+    exerciseDetails: { fontSize: 13, color: Colors.link, fontWeight: '600', marginBottom: 2 },
+    exerciseNotes: { fontSize: 12, color: Colors.icon, fontStyle: 'italic' },
+    cardActions: { flexDirection: 'column', alignItems: 'center', gap: 8, marginLeft: 8 },
+    editButton: { padding: 10, borderRadius: 10, backgroundColor: 'rgba(33, 150, 243, 0.1)' },
+    deleteButton: { padding: 10, borderRadius: 10, backgroundColor: 'rgba(244, 67, 54, 0.1)' },
     fab: {
         position: 'absolute',
         right: 20,
         bottom: 30,
-        backgroundColor: Colors[theme].primary,
-        width: 60,
-        height: 60,
-        borderRadius: 30,
+        backgroundColor: Colors.primary,
+        width: 56,
+        height: 56,
+        borderRadius: 28,
         justifyContent: 'center',
         alignItems: 'center',
-        shadowColor: Colors[theme].primary,
-        shadowOffset: { width: 0, height: 4 },
+        shadowColor: Colors.primary,
+        shadowOffset: { width: 0, height: 6 },
         shadowOpacity: 0.3,
-        shadowRadius: 5,
-        elevation: 5,
+        shadowRadius: 8,
+        elevation: 6,
     },
-    emptyText: { textAlign: 'center', marginTop: 40, color: Colors[theme].icon, fontSize: 16 },
+    emptySection: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 60,
+        paddingHorizontal: 40,
+    },
+    emptyTitle: {
+        fontSize: 20,
+        fontWeight: '700',
+        color: Colors.text,
+        marginTop: 8,
+    },
+    emptyText: { textAlign: 'center', color: Colors.icon, fontSize: 14, marginTop: 4 },
 
     // Modal styles
     modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-    modalContent: { backgroundColor: Colors[theme].background, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, maxHeight: '80%' },
-    modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
-    modalTitle: { fontSize: 20, fontWeight: '700', color: Colors[theme].text },
+    modalContent: { backgroundColor: Colors.background, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, maxHeight: '92%' },
+    modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 },
+    modalTitle: { fontSize: 24, fontWeight: '800', color: Colors.text, letterSpacing: -0.3 },
     modalScroll: { paddingBottom: 20 },
     row: { flexDirection: 'row' },
-    inputGroup: { marginBottom: 16 },
-    label: { fontSize: 13, fontWeight: '600', color: Colors[theme].secondary, marginBottom: 8, textTransform: 'uppercase' },
-    input: { backgroundColor: Colors[theme].surface, borderWidth: 1, borderColor: Colors[theme].border, borderRadius: 12, paddingHorizontal: 16, height: 50, fontSize: 16, color: Colors[theme].text },
-    saveButton: { backgroundColor: Colors[theme].primary, borderRadius: 12, height: 56, justifyContent: 'center', alignItems: 'center', marginTop: 10 },
-    saveButtonText: { color: '#fff', fontSize: 16, fontWeight: '700' }
+    inputGroup: { marginBottom: 14 },
+    requiredHint: { fontSize: 12, color: Colors.icon, marginBottom: 16, fontStyle: 'italic' },
+    label: { fontSize: 13, fontWeight: '600', color: Colors.secondary, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 },
+    input: { backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, borderRadius: 14, paddingHorizontal: 16, height: 54, fontSize: 16, color: Colors.text },
+    inputWithIcon: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: Colors.surface,
+        borderWidth: 1,
+        borderColor: Colors.border,
+        borderRadius: 14,
+        paddingHorizontal: 16,
+        height: 54,
+    },
+    inputIcon: { marginRight: 12 },
+    inputWithIconText: { flex: 1, fontSize: 16, color: Colors.text },
+    typeSelector: { flexDirection: 'row', backgroundColor: Colors.surface, borderRadius: 12, padding: 4, marginBottom: 14, borderWidth: 1, borderColor: Colors.border },
+    typeOption: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 8 },
+    typeOptionActive: { backgroundColor: Colors.primary },
+    typeOptionText: { fontSize: 14, fontWeight: '600', color: Colors.icon },
+    typeOptionTextActive: { color: '#fff' },
+    saveButton: { backgroundColor: Colors.primary, borderRadius: 14, height: 56, justifyContent: 'center', alignItems: 'center', marginTop: 10, shadowColor: Colors.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 4 },
+    saveButtonText: { color: '#fff', fontSize: 16, fontWeight: '700', letterSpacing: 0.3 },
+
+    // Selector de vídeo de técnica
+    pickerOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 24 },
+    pickerCard: { backgroundColor: Colors.background, borderRadius: 20, padding: 20 },
+    pickerTitle: { fontSize: 18, fontWeight: '800', color: Colors.text, marginBottom: 12 },
+    pickerOption: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14, borderBottomWidth: 1, borderColor: Colors.border },
+    pickerOptionText: { flex: 1, fontSize: 15, color: Colors.text, fontWeight: '500' },
+    pickerThumbnail: { width: 44, height: 44, borderRadius: 8, backgroundColor: Colors.border },
 });

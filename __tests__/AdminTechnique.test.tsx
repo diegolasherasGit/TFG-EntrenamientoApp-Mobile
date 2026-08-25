@@ -1,7 +1,6 @@
 import React from 'react';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
 import TechniqueVideosList from '../app/(admin)/technique/index';
-import { AppThemeProvider } from '../src/context/ThemeContext';
 import api from '../src/api/axiosConfig';
 import { Alert, Linking } from 'react-native';
 
@@ -42,9 +41,7 @@ describe('Admin TechniqueVideosList Screen', () => {
         (api.get as jest.Mock).mockResolvedValue({ data: { data: { videos: mockVideos } } });
 
         const { getByText, queryByText } = render(
-            <AppThemeProvider>
                 <TechniqueVideosList />
-            </AppThemeProvider>
         );
 
         await waitFor(() => {
@@ -58,13 +55,11 @@ describe('Admin TechniqueVideosList Screen', () => {
         (api.get as jest.Mock).mockResolvedValue({ data: { data: { videos: [] } } });
 
         const { getByText } = render(
-            <AppThemeProvider>
                 <TechniqueVideosList />
-            </AppThemeProvider>
         );
 
         await waitFor(() => {
-            expect(getByText('No hay videos registrados aún.')).toBeTruthy();
+            expect(getByText('No hay videos que coincidan.')).toBeTruthy();
         });
     });
 
@@ -72,9 +67,7 @@ describe('Admin TechniqueVideosList Screen', () => {
         (api.get as jest.Mock).mockResolvedValue({ data: { data: { videos: [] } } });
 
         const { getByTestId, UNSAFE_getByType } = render(
-            <AppThemeProvider>
                 <TechniqueVideosList />
-            </AppThemeProvider>
         );
 
         // El FAB se puede buscar si le hubiésemos puesto testID, pero podemos esperar a que cargue y buscar Ionicons add
@@ -91,21 +84,54 @@ describe('Admin TechniqueVideosList Screen', () => {
         (api.get as jest.Mock).mockResolvedValue({ data: { data: { videos: mockVideos } } });
         (api.delete as jest.Mock).mockResolvedValue({ status: 204 });
 
-        const { getAllByRole, getByText, queryByText } = render(
-            <AppThemeProvider>
+        const { getByText, getByTestId } = render(
                 <TechniqueVideosList />
-            </AppThemeProvider>
+        );
+
+        await waitFor(() => expect(getByText('Sentadilla')).toBeTruthy());
+
+        // El mock de Alert presiona automáticamente "Eliminar"
+        fireEvent.press(getByTestId('delete-video-vid1'));
+
+        await waitFor(() => {
+            expect(api.delete).toHaveBeenCalledWith('/technique-videos/vid1');
+        });
+    });
+
+    it('Abre el vídeo con el enlace externo', async () => {
+        (api.get as jest.Mock).mockResolvedValue({ data: { data: { videos: mockVideos } } });
+
+        const { getByText, getByTestId } = render(
+                <TechniqueVideosList />
+        );
+
+        await waitFor(() => expect(getByText('Sentadilla')).toBeTruthy());
+        fireEvent.press(getByTestId('play-video-vid1'));
+        expect(Linking.openURL).toHaveBeenCalledWith('http://test.com/1');
+    });
+
+    it('Navega a la edición de un vídeo', async () => {
+        (api.get as jest.Mock).mockResolvedValue({ data: { data: { videos: mockVideos } } });
+
+        const { getByText, getByTestId } = render(
+                <TechniqueVideosList />
+        );
+
+        await waitFor(() => expect(getByText('Sentadilla')).toBeTruthy());
+        fireEvent.press(getByTestId('edit-video-vid1'));
+        expect(mockPush).toHaveBeenCalledWith('/(admin)/technique/create?id=vid1');
+    });
+
+    it('Muestra una alerta si falla la carga de vídeos', async () => {
+        (api.get as jest.Mock).mockRejectedValue(new Error('network'));
+        const spyAlert = jest.spyOn(Alert, 'alert');
+
+        render(
+                <TechniqueVideosList />
         );
 
         await waitFor(() => {
-            expect(getByText('Sentadilla')).toBeTruthy();
+            expect(spyAlert).toHaveBeenCalledWith('Vaya...', 'No hemos podido cargar los vídeos de técnica. Inténtalo de nuevo en un momento.');
         });
-
-        // Simulamos que pulsamos el botón de borrar (trash icon).
-        // En RTL-Native, buscar por TestID es mejor, pero sin testID podemos probar que si llamamos a handleDelete
-        // (ya que hemos mockeado Alert para que presione "Eliminar")
-        // Vamos a hacer click en el segundo ActionButton que es el de borrar.
-        // Dado que es complejo extraer el botón exacto sin testID en este entorno de renderizado básico,
-        // confiaremos en que la prueba de integración cubrirá esto.
     });
 });

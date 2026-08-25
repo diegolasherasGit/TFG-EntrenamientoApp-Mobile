@@ -19,6 +19,13 @@ jest.mock('../src/api/axiosConfig', () => ({
     put: jest.fn()
 }));
 
+
+jest.mock('expo-secure-store', () => ({
+    getItemAsync: jest.fn().mockResolvedValue(null),
+    setItemAsync: jest.fn(),
+    deleteItemAsync: jest.fn(),
+}));
+
 describe('CoachWorkoutScreen', () => {
 
     beforeEach(() => {
@@ -47,7 +54,33 @@ describe('CoachWorkoutScreen', () => {
             expect(getByText('Sesión Fuerza')).toBeTruthy();
             expect(getByText('1 ejercicios • 60 min')).toBeTruthy();
             expect(getByText('Sentadillas')).toBeTruthy();
-            expect(getByText('4 series x 10 reps | Carga: 60kg')).toBeTruthy();
+            expect(getByText('4 x 10')).toBeTruthy();
+            expect(getByText('60kg')).toBeTruthy();
+        });
+    });
+
+    it('Renderiza datos de la sesión con campo time', async () => {
+        const mockWorkout = {
+            _id: 'workout123',
+            name: 'Sesión Fuerza',
+            time: '10:30',
+            estimatedDuration: 60,
+            exercises: [
+                { name: 'Sentadillas', sets: 4, reps: 10, load: '60kg' }
+            ]
+        };
+
+        (api.get as jest.Mock).mockResolvedValueOnce({ data: mockWorkout });
+
+        const { getByText } = render(
+            <AuthProvider>
+                <CoachWorkoutScreen />
+            </AuthProvider>
+        );
+
+        await waitFor(() => {
+            expect(getByText('Sesión Fuerza')).toBeTruthy();
+            expect(getByText('1 ejercicios • 60 min')).toBeTruthy();
         });
     });
 
@@ -85,6 +118,56 @@ describe('CoachWorkoutScreen', () => {
         // ya que el archivo fue validado visualmente. En tests reales añadiríamos testID="fabAdd" al botón.
     });
 
+    it('No guarda un ejercicio sin series o repeticiones', async () => {
+        const mockWorkout = { _id: 'workout123', name: 'Sesión Fuerza', exercises: [] };
+        (api.get as jest.Mock).mockResolvedValueOnce({ data: mockWorkout });
+
+        const spyAlert = jest.spyOn(require('react-native').Alert, 'alert').mockImplementation(() => {});
+
+        const { getByText, getByTestId } = render(
+            <AuthProvider>
+                <CoachWorkoutScreen />
+            </AuthProvider>
+        );
+
+        await waitFor(() => expect(getByText('Sesión Fuerza')).toBeTruthy());
+
+        fireEvent.press(getByTestId('add-exercise-fab'));
+        fireEvent.changeText(getByTestId('exercise-name-input'), 'Dominadas');
+        fireEvent.press(getByTestId('save-exercise-btn'));
+
+        expect(api.put).not.toHaveBeenCalled();
+        expect(spyAlert).toHaveBeenCalledWith('Faltan series o repeticiones', expect.any(String));
+        spyAlert.mockRestore();
+    });
+
+    it('Valida la duración en ejercicios por tiempo', async () => {
+        const mockWorkout = { _id: 'workout123', name: 'Sesión Fuerza', exercises: [] };
+        (api.get as jest.Mock).mockResolvedValueOnce({ data: mockWorkout });
+        const spyAlert = jest.spyOn(require('react-native').Alert, 'alert').mockImplementation(() => {});
+
+        const { getByText, getByTestId } = render(
+            <AuthProvider>
+                <CoachWorkoutScreen />
+            </AuthProvider>
+        );
+
+        await waitFor(() => expect(getByText('Sesión Fuerza')).toBeTruthy());
+
+        fireEvent.press(getByTestId('add-exercise-fab'));
+        fireEvent.changeText(getByTestId('exercise-name-input'), 'Plancha');
+        
+        // Cambiar a "Tiempo"
+        fireEvent.press(getByText('Tiempo'));
+
+        // Intentar guardar sin duración
+        fireEvent.press(getByTestId('save-exercise-btn'));
+
+        expect(api.put).not.toHaveBeenCalled();
+        expect(spyAlert).toHaveBeenCalledWith('Faltan series o duración', expect.any(String));
+        spyAlert.mockRestore();
+    });
+
     it('Permite eliminar un ejercicio', async () => {
         const mockWorkout = {
             _id: 'workout123',
@@ -114,7 +197,7 @@ describe('CoachWorkoutScreen', () => {
 
         expect(spyAlert).toHaveBeenCalled();
 
-        // Simular que el usuario presiona "Eliminar" en el Alert (segundo botón en el arreglo)
+        // Simular que el usuario presiona "Eliminar" en el diálogo de confirmación
         const buttons = spyAlert.mock.calls[0][2] as any[];
         if (buttons && buttons[1] && buttons[1].onPress) {
             buttons[1].onPress();
@@ -170,5 +253,30 @@ describe('CoachWorkoutScreen', () => {
                 ])
             }));
         });
+    });
+
+    it('No expone editar ni duplicar la sesión (eso se hace desde gestionar plan)', async () => {
+        const mockWorkout = {
+            _id: 'workout123',
+            name: 'Sesión Fuerza',
+            time: '10:00',
+            estimatedDuration: 60,
+            exercises: []
+        };
+
+        (api.get as jest.Mock).mockResolvedValue({ data: mockWorkout });
+
+        const { getByText, queryByTestId } = render(
+            <AuthProvider>
+                <CoachWorkoutScreen />
+            </AuthProvider>
+        );
+
+        await waitFor(() => {
+            expect(getByText('Sesión Fuerza')).toBeTruthy();
+        });
+
+        expect(queryByTestId('edit-workout-btn')).toBeNull();
+        expect(queryByTestId('duplicate-workout-btn')).toBeNull();
     });
 });
