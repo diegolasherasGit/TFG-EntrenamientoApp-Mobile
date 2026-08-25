@@ -8,6 +8,7 @@ import api from '../src/api/axiosConfig';
 import { useAuth } from '../src/context/AuthContext';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import { Ionicons } from '@expo/vector-icons';
+import { getErrorMessage } from '../src/utils/apiError';
 
 // Configuramos el cliente web de Google
 try {
@@ -88,7 +89,7 @@ export default function LoginScreen() {
       }
     } catch (error: any) {
       if (__DEV__) console.error(error);
-      toast.error('No se pudo iniciar sesión', error?.response?.data?.message || 'No hemos podido iniciar sesión con Google. Inténtalo de nuevo.');
+      toast.error('No se pudo iniciar sesión', getErrorMessage(error, 'No hemos podido iniciar sesión con Google. Inténtalo de nuevo.'));
     } finally {
       setLoading(false);
     }
@@ -137,7 +138,7 @@ export default function LoginScreen() {
       if (__DEV__) console.error(error);
       toast.error(
         isRegistering ? 'No se pudo crear la cuenta' : 'No se pudo iniciar sesión',
-        error?.response?.data?.message || 'No hemos podido iniciar sesión. Revisa tus datos e inténtalo de nuevo.'
+        getErrorMessage(error, 'No hemos podido iniciar sesión. Revisa tus datos e inténtalo de nuevo.')
       );
     } finally {
       setLoading(false);
@@ -156,7 +157,7 @@ export default function LoginScreen() {
       setResetStep('confirm');
       setEmail(resetEmail.trim());
     } catch (err: any) {
-      toast.error('No se pudo enviar', err?.response?.data?.message || 'No se pudo enviar el correo. Inténtalo de nuevo.');
+      toast.error('No se pudo enviar', getErrorMessage(err, 'No se pudo enviar el correo. Inténtalo de nuevo.'));
     } finally {
       setLoading(false);
     }
@@ -194,7 +195,7 @@ export default function LoginScreen() {
       setNewPassword('');
       setConfirmPassword('');
     } catch (err: any) {
-      toast.error('No se pudo restablecer', err?.response?.data?.message || 'Código incorrecto o expirado.');
+      toast.error('No se pudo restablecer', getErrorMessage(err, 'Código incorrecto o expirado.'));
     } finally {
       setLoading(false);
     }
@@ -212,7 +213,7 @@ export default function LoginScreen() {
         await login(res.data.token, res.data.user);
       }
     } catch (err: any) {
-      toast.error('Código incorrecto', err?.response?.data?.message || 'Código incorrecto o expirado.');
+      toast.error('Código incorrecto', getErrorMessage(err, 'Código incorrecto o expirado.'));
     } finally {
       setLoading(false);
     }

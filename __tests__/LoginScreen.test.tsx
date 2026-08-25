@@ -191,6 +191,27 @@ describe('LoginScreen', () => {
         });
     });
 
+    it('Avisa de falta de conexión cuando la petición no obtiene respuesta del servidor', async () => {
+        (api.post as jest.Mock).mockRejectedValue({ request: {} });
+
+        render(
+            <AuthProvider>
+                <LoginScreen />
+            </AuthProvider>
+        );
+
+        fireEvent.changeText(screen.getByPlaceholderText('escalador@bulderland.com'), 'test@test.com');
+        fireEvent.changeText(screen.getByPlaceholderText('••••••••'), 'Password123');
+        fireEvent.press(screen.getByText('ENTRAR'));
+
+        await waitFor(() => {
+            expect(Alert.alert).toHaveBeenCalledWith(
+                'No se pudo iniciar sesión',
+                'No hay conexión con el servidor. Comprueba tu conexión a internet e inténtalo de nuevo.'
+            );
+        });
+    });
+
     it('Muestra error si la API de registro falla', async () => {
         render(
             <AuthProvider>
