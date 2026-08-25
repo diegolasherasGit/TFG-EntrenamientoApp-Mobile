@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, ActivityIndicator } from 'react-native';
 import { useToast } from '../src/context/ToastContext';
 import { Colors } from '../constants/theme';
@@ -35,15 +35,31 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
-  const [successMsg, setSuccessMsg] = useState('');
 
   const { login } = useAuth();
+
+  const scrollViewRef = useRef<ScrollView>(null);
+  const passwordInputRef = useRef<TextInput>(null);
+  const newPasswordInputRef = useRef<TextInput>(null);
+  const confirmPasswordInputRef = useRef<TextInput>(null);
+
+  const scrollToInput = (inputRef: React.RefObject<TextInput | null>) => {
+    // Da tiempo a que el teclado empiece a abrirse antes de medir la posición.
+    setTimeout(() => {
+      if (!inputRef.current || !scrollViewRef.current) return;
+      inputRef.current.measureLayout(
+        scrollViewRef.current.getScrollableNode(),
+        (_x: number, y: number) => {
+          scrollViewRef.current?.scrollTo({ y: Math.max(y - 40, 0), animated: true });
+        },
+        () => { }
+      );
+    }, 50);
+  };
 
   const signInWithGoogleNative = async () => {
     try {
       setLoading(true);
-      setErrorMsg('');
       await GoogleSignin.hasPlayServices();
       const userInfo = await GoogleSignin.signIn();
       // v13+ devuelve { data: { idToken } }; mantenemos el fallback legacy a idToken top-level
@@ -62,11 +78,11 @@ export default function LoginScreen() {
       if (__DEV__) console.error("Google Auth Error:", error);
       if (error.code === statusCodes.SIGN_IN_CANCELLED) {
       } else if (error.code === statusCodes.IN_PROGRESS) {
-        setErrorMsg('Ya estamos iniciando sesión, dame un segundo...');
+        toast.info('Un momento', 'Ya estamos iniciando sesión, dame un segundo...');
       } else if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
-        setErrorMsg('Tu dispositivo no tiene Google Play Services, así que no podemos usar el acceso con Google.');
+        toast.error('No disponible', 'Tu dispositivo no tiene Google Play Services, así que no podemos usar el acceso con Google.');
       } else {
-        setErrorMsg('No hemos podido verificar tu cuenta de Google. Inténtalo de nuevo.');
+        toast.error('Error con Google', 'No hemos podido verificar tu cuenta de Google. Inténtalo de nuevo.');
       }
     }
   };
@@ -82,7 +98,7 @@ export default function LoginScreen() {
 
       if (backendResponse.data && backendResponse.data.user) {
         if (!backendResponse.data.token) {
-          setErrorMsg('No hemos podido completar el inicio de sesión. Inténtalo de nuevo.');
+          toast.error('No se pudo iniciar sesión', 'No hemos podido completar el inicio de sesión. Inténtalo de nuevo.');
           return;
         }
         await login(backendResponse.data.token, backendResponse.data.user);
@@ -97,20 +113,19 @@ export default function LoginScreen() {
 
   const handleAuth = async () => {
     if (!email || !password || (isRegistering && !name)) {
-      setErrorMsg('Completa todos los campos para continuar.');
+      toast.error('Faltan datos', 'Completa todos los campos para continuar.');
       return;
     }
 
     if (isRegistering) {
       const passwordRegex = /^(?=.*[A-Z])(?=.*\d).{7,}$/;
       if (!passwordRegex.test(password)) {
-        setErrorMsg('La contraseña necesita al menos 7 caracteres, una mayúscula y un número.');
+        toast.error('Contraseña débil', 'La contraseña necesita al menos 7 caracteres, una mayúscula y un número.');
         return;
       }
     }
 
     setLoading(true);
-    setErrorMsg('');
     try {
       if (isRegistering) {
         const regResponse = await api.post('/users/register', { name, email, password, role: 'athlete' });
@@ -118,7 +133,7 @@ export default function LoginScreen() {
           if (regResponse.data.requireVerification) {
             setRegisteredEmail(email);
             setIsVerifying(true);
-            setErrorMsg('Se ha enviado un código a tu correo. Revisa tu bandeja de entrada.');
+            toast.success('Código enviado', 'Se ha enviado un código a tu correo. Revisa tu bandeja de entrada.');
           } else {
             // Fallback
             const logResponse = await api.post('/users/login', { email, password });
@@ -129,7 +144,7 @@ export default function LoginScreen() {
         const response = await api.post('/users/login', { email, password });
         if (response.data && response.data.user) {
           if (!response.data.token) {
-            setErrorMsg('No hemos podido completar el inicio de sesión. Inténtalo de nuevo.');
+            toast.error('No se pudo iniciar sesión', 'No hemos podido completar el inicio de sesión. Inténtalo de nuevo.');
             return;
           }
           await login(response.data.token, response.data.user);
@@ -137,7 +152,10 @@ export default function LoginScreen() {
       }
     } catch (error: any) {
       if (__DEV__) console.error(error);
-      setErrorMsg(error?.response?.data?.message || 'No hemos podido iniciar sesión. Revisa tus datos e inténtalo de nuevo.');
+      toast.error(
+        isRegistering ? 'No se pudo crear la cuenta' : 'No se pudo iniciar sesión',
+        error?.response?.data?.message || 'No hemos podido iniciar sesión. Revisa tus datos e inténtalo de nuevo.'
+      );
     } finally {
       setLoading(false);
     }
@@ -145,20 +163,17 @@ export default function LoginScreen() {
 
   const handleForgotPasswordRequest = async () => {
     if (!resetEmail.trim()) {
-      setErrorMsg('Introduce el correo de tu cuenta.');
-      setSuccessMsg('');
+      toast.error('Falta el correo', 'Introduce el correo de tu cuenta.');
       return;
     }
     setLoading(true);
-    setErrorMsg('');
-    setSuccessMsg('');
     try {
       const res = await api.post('/users/forgot-password', { email: resetEmail.trim() });
-      setSuccessMsg(res.data?.message || 'Revisa tu correo. Te hemos enviado un código de recuperación.');
+      toast.success('Correo enviado', res.data?.message || 'Revisa tu correo. Te hemos enviado un código de recuperación.');
       setResetStep('confirm');
       setEmail(resetEmail.trim());
     } catch (err: any) {
-      setErrorMsg(err?.response?.data?.message || 'No se pudo enviar el correo. Inténtalo de nuevo.');
+      toast.error('No se pudo enviar', err?.response?.data?.message || 'No se pudo enviar el correo. Inténtalo de nuevo.');
     } finally {
       setLoading(false);
     }
@@ -167,23 +182,18 @@ export default function LoginScreen() {
   const handleResetPassword = async () => {
     const passwordRegex = /^(?=.*[A-Z])(?=.*\d).{7,}$/;
     if (!resetCode.trim() || resetCode.length < 6) {
-      setErrorMsg('Introduce el código de 6 dígitos del correo.');
-      setSuccessMsg('');
+      toast.error('Código incompleto', 'Introduce el código de 6 dígitos del correo.');
       return;
     }
     if (!passwordRegex.test(newPassword)) {
-      setErrorMsg('La contraseña requiere: mín. 7 caracteres, una mayúscula y un número.');
-      setSuccessMsg('');
+      toast.error('Contraseña débil', 'La contraseña requiere: mín. 7 caracteres, una mayúscula y un número.');
       return;
     }
     if (newPassword !== confirmPassword) {
-      setErrorMsg('Las contraseñas no coinciden.');
-      setSuccessMsg('');
+      toast.error('No coinciden', 'Las contraseñas no coinciden.');
       return;
     }
     setLoading(true);
-    setErrorMsg('');
-    setSuccessMsg('');
     try {
       const res = await api.post('/users/reset-password', {
         email: resetEmail.trim() || email.trim(),
@@ -194,14 +204,14 @@ export default function LoginScreen() {
         await login(res.data.token, res.data.user);
         return;
       }
-      setSuccessMsg(res.data?.message || 'Contraseña actualizada. Ya puedes iniciar sesión.');
+      toast.success('¡Listo!', res.data?.message || 'Contraseña actualizada. Ya puedes iniciar sesión.');
       setResetStep('idle');
       setPassword('');
       setResetCode('');
       setNewPassword('');
       setConfirmPassword('');
     } catch (err: any) {
-      setErrorMsg(err?.response?.data?.message || 'Código incorrecto o expirado.');
+      toast.error('No se pudo restablecer', err?.response?.data?.message || 'Código incorrecto o expirado.');
     } finally {
       setLoading(false);
     }
@@ -209,18 +219,17 @@ export default function LoginScreen() {
 
   const handleVerification = async () => {
     if (!verificationCode || verificationCode.length < 5) {
-      setErrorMsg('Introduce el código de verificación.');
+      toast.error('Falta el código', 'Introduce el código de verificación.');
       return;
     }
     setLoading(true);
-    setErrorMsg('');
     try {
       const res = await api.post('/users/verify-email', { email: registeredEmail, code: verificationCode });
       if (res.data && res.data.token) {
         await login(res.data.token, res.data.user);
       }
     } catch (err: any) {
-      setErrorMsg(err?.response?.data?.message || 'Código incorrecto o expirado.');
+      toast.error('Código incorrecto', err?.response?.data?.message || 'Código incorrecto o expirado.');
     } finally {
       setLoading(false);
     }
@@ -231,16 +240,13 @@ export default function LoginScreen() {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <ScrollView testID="login-screen" contentContainerStyle={styles.scrollContainer} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scrollViewRef} testID="login-screen" contentContainerStyle={styles.scrollContainer} keyboardShouldPersistTaps="handled">
         <View style={styles.headerContainer}>
           <Text style={styles.brandTitle}>BULDER<Text style={{ fontWeight: '400' }}>LAND</Text></Text>
           <Text testID="login-subtitle" style={styles.subtitle}>Plataforma de Entrenamiento</Text>
         </View>
 
         <View testID="login-form" style={styles.formContainer}>
-          {errorMsg ? <View style={styles.errorBanner}><Text testID="login-error" style={styles.errorText}>{errorMsg}</Text></View> : null}
-          {successMsg ? <View style={styles.successBanner}><Text style={styles.successText}>{successMsg}</Text></View> : null}
-
           {resetStep === 'request' ? (
             <>
               <Text style={styles.resetTitle}>Recuperar contraseña</Text>
@@ -270,11 +276,7 @@ export default function LoginScreen() {
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.demoButton, { marginTop: 16 }]}
-                onPress={() => {
-                  setResetStep('idle');
-                  setErrorMsg('');
-                  setSuccessMsg('');
-                }}
+                onPress={() => setResetStep('idle')}
               >
                 <Text style={styles.demoButtonText}>VOLVER AL LOGIN</Text>
               </TouchableOpacity>
@@ -302,12 +304,14 @@ export default function LoginScreen() {
                 <Text style={styles.label}>Nueva contraseña</Text>
                 <View style={styles.passwordContainer}>
                   <TextInput
+                    ref={newPasswordInputRef}
                     style={[styles.input, { flex: 1, borderTopRightRadius: 0, borderBottomRightRadius: 0, borderRightWidth: 0 }]}
                     placeholder="••••••••"
                     placeholderTextColor={Colors.icon}
                     secureTextEntry={!showNewPassword}
                     value={newPassword}
                     onChangeText={setNewPassword}
+                    onFocus={() => scrollToInput(newPasswordInputRef)}
                     testID="reset-new-password"
                   />
                   <TouchableOpacity style={styles.eyeBtn} onPress={() => setShowNewPassword(!showNewPassword)}>
@@ -318,12 +322,14 @@ export default function LoginScreen() {
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>Confirmar contraseña</Text>
                 <TextInput
+                  ref={confirmPasswordInputRef}
                   style={styles.input}
                   placeholder="••••••••"
                   placeholderTextColor={Colors.icon}
                   secureTextEntry={!showNewPassword}
                   value={confirmPassword}
                   onChangeText={setConfirmPassword}
+                  onFocus={() => scrollToInput(confirmPasswordInputRef)}
                   testID="reset-confirm-password"
                 />
               </View>
@@ -332,21 +338,13 @@ export default function LoginScreen() {
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.demoButton, { marginTop: 16 }]}
-                onPress={() => {
-                  setResetStep('request');
-                  setErrorMsg('');
-                  setSuccessMsg('');
-                }}
+                onPress={() => setResetStep('request')}
               >
                 <Text style={styles.demoButtonText}>REENVIAR CÓDIGO</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.demoButton, { marginTop: 16 }]}
-                onPress={() => {
-                  setResetStep('idle');
-                  setErrorMsg('');
-                  setSuccessMsg('');
-                }}
+                onPress={() => setResetStep('idle')}
               >
                 <Text style={styles.demoButtonText}>VOLVER AL LOGIN</Text>
               </TouchableOpacity>
@@ -413,12 +411,14 @@ export default function LoginScreen() {
                 <Text style={styles.label}>Contraseña</Text>
                 <View style={styles.passwordContainer}>
                   <TextInput
+                    ref={passwordInputRef}
                     style={[styles.input, { flex: 1, borderTopRightRadius: 0, borderBottomRightRadius: 0, borderRightWidth: 0 }]}
                     placeholder="••••••••"
                     placeholderTextColor={Colors.icon}
                     secureTextEntry={!showPassword}
                     value={password}
                     onChangeText={setPassword}
+                    onFocus={() => scrollToInput(passwordInputRef)}
                     testID="password-input"
                     accessibilityLabel="password-input"
                   />
@@ -434,8 +434,6 @@ export default function LoginScreen() {
                     onPress={() => {
                       setResetStep('request');
                       setResetEmail(email);
-                      setErrorMsg('');
-                      setSuccessMsg('');
                     }}
                     testID="forgot-password-link"
                   >
@@ -458,8 +456,6 @@ export default function LoginScreen() {
                 style={styles.demoButton}
                 onPress={() => {
                   setIsRegistering(!isRegistering);
-                  setErrorMsg('');
-                  setSuccessMsg('');
                   setResetStep('idle');
                 }}
                 disabled={loading}
@@ -529,34 +525,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 20,
     elevation: 5,
-  },
-  errorBanner: {
-    backgroundColor: '#ffebee',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 16,
-    borderLeftWidth: 4,
-    borderLeftColor: '#f44336',
-  },
-  errorText: {
-    color: '#c62828',
-    fontSize: 13,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  successBanner: {
-    backgroundColor: '#e8f5e9',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 16,
-    borderLeftWidth: 4,
-    borderLeftColor: '#4caf50',
-  },
-  successText: {
-    color: '#2e7d32',
-    fontSize: 13,
-    fontWeight: '600',
-    textAlign: 'center',
   },
   resetTitle: {
     fontSize: 18,

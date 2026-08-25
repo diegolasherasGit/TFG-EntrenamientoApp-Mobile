@@ -77,7 +77,7 @@ describe('LoginScreen', () => {
         fireEvent.press(loginButton);
 
         await waitFor(() => {
-            expect(screen.getByText('Completa todos los campos para continuar.')).toBeTruthy();
+            expect(Alert.alert).toHaveBeenCalledWith('Faltan datos', 'Completa todos los campos para continuar.');
         });
     });
 
@@ -167,7 +167,7 @@ describe('LoginScreen', () => {
         fireEvent.press(screen.getByText('CREAR CUENTA'));
 
         await waitFor(() => {
-            expect(screen.getByText('La contraseña necesita al menos 7 caracteres, una mayúscula y un número.')).toBeTruthy();
+            expect(Alert.alert).toHaveBeenCalledWith('Contraseña débil', 'La contraseña necesita al menos 7 caracteres, una mayúscula y un número.');
         });
     });
 
@@ -187,7 +187,7 @@ describe('LoginScreen', () => {
         fireEvent.press(screen.getByText('ENTRAR'));
 
         await waitFor(() => {
-            expect(screen.getByText('Credenciales inválidas')).toBeTruthy();
+            expect(Alert.alert).toHaveBeenCalledWith('No se pudo iniciar sesión', 'Credenciales inválidas');
         });
     });
 
@@ -209,7 +209,7 @@ describe('LoginScreen', () => {
         fireEvent.press(screen.getByText('CREAR CUENTA'));
 
         await waitFor(() => {
-            expect(screen.getByText('El usuario ya existe')).toBeTruthy();
+            expect(Alert.alert).toHaveBeenCalledWith('No se pudo crear la cuenta', 'El usuario ya existe');
         });
     });
 
@@ -282,7 +282,7 @@ describe('LoginScreen', () => {
         await waitFor(() => expect(screen.getByText('Recuperar contraseña')).toBeTruthy());
         fireEvent.press(screen.getByTestId('forgot-password-send'));
         await waitFor(() => {
-            expect(screen.getByText('Introduce el correo de tu cuenta.')).toBeTruthy();
+            expect(Alert.alert).toHaveBeenCalledWith('Falta el correo', 'Introduce el correo de tu cuenta.');
         });
     });
 
@@ -311,7 +311,7 @@ describe('LoginScreen', () => {
         fireEvent.changeText(screen.getByTestId('reset-code-input'), '12');
         fireEvent.press(screen.getByTestId('reset-password-submit'));
         await waitFor(() => {
-            expect(screen.getByText('Introduce el código de 6 dígitos del correo.')).toBeTruthy();
+            expect(Alert.alert).toHaveBeenCalledWith('Código incompleto', 'Introduce el código de 6 dígitos del correo.');
         });
     });
 
@@ -323,7 +323,7 @@ describe('LoginScreen', () => {
         fireEvent.changeText(screen.getByTestId('reset-confirm-password'), 'Otra1234');
         fireEvent.press(screen.getByTestId('reset-password-submit'));
         await waitFor(() => {
-            expect(screen.getByText('Las contraseñas no coinciden.')).toBeTruthy();
+            expect(Alert.alert).toHaveBeenCalledWith('No coinciden', 'Las contraseñas no coinciden.');
         });
     });
 
@@ -340,7 +340,7 @@ describe('LoginScreen', () => {
         fireEvent.changeText(screen.getByTestId('verification-input'), '12');
         fireEvent.press(screen.getByTestId('verify-button'));
         await waitFor(() => {
-            expect(screen.getByText('Introduce el código de verificación.')).toBeTruthy();
+            expect(Alert.alert).toHaveBeenCalledWith('Falta el código', 'Introduce el código de verificación.');
         });
     });
 
@@ -364,7 +364,7 @@ describe('LoginScreen', () => {
         fireEvent.press(screen.getByTestId('google-signin-button'));
 
         await waitFor(() => {
-            expect(screen.getByText('Tu dispositivo no tiene Google Play Services, así que no podemos usar el acceso con Google.')).toBeTruthy();
+            expect(Alert.alert).toHaveBeenCalledWith('No disponible', 'Tu dispositivo no tiene Google Play Services, así que no podemos usar el acceso con Google.');
         });
     });
 });
