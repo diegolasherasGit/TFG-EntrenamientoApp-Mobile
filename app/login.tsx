@@ -1,5 +1,6 @@
-import React, { useState, useRef } from 'react';
-import { View, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, ActivityIndicator } from 'react-native';
+import React, { useState } from 'react';
+import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Text, TextInput } from '@/src/components/ScaledText';
 import { useToast } from '../src/context/ToastContext';
 import { Colors } from '../constants/theme';
@@ -38,25 +39,6 @@ export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
 
   const { login } = useAuth();
-
-  const scrollViewRef = useRef<ScrollView>(null);
-  const passwordInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const newPasswordInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const confirmPasswordInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-
-  const scrollToInput = (inputRef: React.RefObject<React.ComponentRef<typeof TextInput> | null>) => {
-    // Da tiempo a que el teclado empiece a abrirse antes de medir la posición.
-    setTimeout(() => {
-      if (!inputRef.current || !scrollViewRef.current) return;
-      inputRef.current.measureLayout(
-        scrollViewRef.current.getScrollableNode(),
-        (_x: number, y: number) => {
-          scrollViewRef.current?.scrollTo({ y: Math.max(y - 40, 0), animated: true });
-        },
-        () => { }
-      );
-    }, 50);
-  };
 
   const signInWithGoogleNative = async () => {
     try {
@@ -237,11 +219,13 @@ export default function LoginScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
+    <KeyboardAwareScrollView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      testID="login-screen"
+      contentContainerStyle={styles.scrollContainer}
+      keyboardShouldPersistTaps="handled"
+      bottomOffset={20}
     >
-      <ScrollView ref={scrollViewRef} testID="login-screen" contentContainerStyle={styles.scrollContainer} keyboardShouldPersistTaps="handled">
         <View style={styles.headerContainer}>
           <Text style={styles.brandTitle}>BULDER<Text style={{ fontWeight: '400' }}>LAND</Text></Text>
           <Text testID="login-subtitle" style={styles.subtitle}>Plataforma de Entrenamiento</Text>
@@ -305,14 +289,12 @@ export default function LoginScreen() {
                 <Text style={styles.label}>Nueva contraseña</Text>
                 <View style={styles.passwordContainer}>
                   <TextInput
-                    ref={newPasswordInputRef}
                     style={[styles.input, { flex: 1, borderTopRightRadius: 0, borderBottomRightRadius: 0, borderRightWidth: 0 }]}
                     placeholder="••••••••"
                     placeholderTextColor={Colors.icon}
                     secureTextEntry={!showNewPassword}
                     value={newPassword}
                     onChangeText={setNewPassword}
-                    onFocus={() => scrollToInput(newPasswordInputRef)}
                     testID="reset-new-password"
                   />
                   <TouchableOpacity style={styles.eyeBtn} onPress={() => setShowNewPassword(!showNewPassword)}>
@@ -323,14 +305,12 @@ export default function LoginScreen() {
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>Confirmar contraseña</Text>
                 <TextInput
-                  ref={confirmPasswordInputRef}
                   style={styles.input}
                   placeholder="••••••••"
                   placeholderTextColor={Colors.icon}
                   secureTextEntry={!showNewPassword}
                   value={confirmPassword}
                   onChangeText={setConfirmPassword}
-                  onFocus={() => scrollToInput(confirmPasswordInputRef)}
                   testID="reset-confirm-password"
                 />
               </View>
@@ -412,14 +392,12 @@ export default function LoginScreen() {
                 <Text style={styles.label}>Contraseña</Text>
                 <View style={styles.passwordContainer}>
                   <TextInput
-                    ref={passwordInputRef}
                     style={[styles.input, { flex: 1, borderTopRightRadius: 0, borderBottomRightRadius: 0, borderRightWidth: 0 }]}
                     placeholder="••••••••"
                     placeholderTextColor={Colors.icon}
                     secureTextEntry={!showPassword}
                     value={password}
                     onChangeText={setPassword}
-                    onFocus={() => scrollToInput(passwordInputRef)}
                     testID="password-input"
                     accessibilityLabel="password-input"
                   />
@@ -486,8 +464,7 @@ export default function LoginScreen() {
             </>
           )}
         </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardAwareScrollView>
   );
 }
 
