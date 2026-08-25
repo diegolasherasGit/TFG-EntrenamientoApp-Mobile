@@ -1,7 +1,13 @@
+import React from 'react';
 import { renderHook, waitFor, act } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNotifications } from '../src/hooks/useNotifications';
+import { NotificationsProvider } from '../src/context/NotificationsContext';
 import { notificationApi, Notification } from '../src/api/notificationApi';
+
+const wrapper = ({ children }: { children: React.ReactNode }) => (
+    <NotificationsProvider>{children}</NotificationsProvider>
+);
 
 jest.mock('../src/api/notificationApi', () => ({
     notificationApi: {
@@ -34,7 +40,7 @@ describe('useNotifications', () => {
     });
 
     it('carga las notificaciones del backend y calcula no leídas', async () => {
-        const { result } = renderHook(() => useNotifications());
+        const { result } = renderHook(() => useNotifications(), { wrapper });
         await waitFor(() => {
             expect(result.current.notifications).toHaveLength(2);
             expect(result.current.unreadCount).toBe(1);
@@ -42,7 +48,7 @@ describe('useNotifications', () => {
     });
 
     it('persiste las notificaciones en la caché por usuario', async () => {
-        renderHook(() => useNotifications());
+        renderHook(() => useNotifications(), { wrapper });
         await waitFor(async () => {
             const cached = await AsyncStorage.getItem('notifications_cache_user-1');
             expect(cached).not.toBeNull();
@@ -52,7 +58,7 @@ describe('useNotifications', () => {
 
     it('hidrata desde la caché al montar antes del fetch', async () => {
         await AsyncStorage.setItem('notifications_cache_user-1', JSON.stringify([sampleNotifs[0]]));
-        const { result } = renderHook(() => useNotifications());
+        const { result } = renderHook(() => useNotifications(), { wrapper });
         // Tras el fetch acaba con los 2 del backend
         await waitFor(() => {
             expect(result.current.notifications).toHaveLength(2);
@@ -60,7 +66,7 @@ describe('useNotifications', () => {
     });
 
     it('markAsRead marca como leída y baja el contador', async () => {
-        const { result } = renderHook(() => useNotifications());
+        const { result } = renderHook(() => useNotifications(), { wrapper });
         await waitFor(() => expect(result.current.notifications).toHaveLength(2));
 
         await act(async () => {
@@ -73,7 +79,7 @@ describe('useNotifications', () => {
     });
 
     it('markAllAsRead marca todas como leídas', async () => {
-        const { result } = renderHook(() => useNotifications());
+        const { result } = renderHook(() => useNotifications(), { wrapper });
         await waitFor(() => expect(result.current.notifications).toHaveLength(2));
 
         await act(async () => {
@@ -86,7 +92,7 @@ describe('useNotifications', () => {
     });
 
     it('deleteNotification elimina la notificación', async () => {
-        const { result } = renderHook(() => useNotifications());
+        const { result } = renderHook(() => useNotifications(), { wrapper });
         await waitFor(() => expect(result.current.notifications).toHaveLength(2));
 
         await act(async () => {

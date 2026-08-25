@@ -9,6 +9,7 @@ import { AuthProvider, useAuth } from '../src/context/AuthContext';
 import 'react-native-reanimated';
 import { ConfirmProvider } from '../src/context/ConfirmContext';
 import { ToastProvider } from '../src/context/ToastContext';
+import { NotificationsProvider } from '../src/context/NotificationsContext';
 import { usePushNotifications } from '../src/hooks/usePushNotifications';
 import UnauthorizedHandler from '../src/components/UnauthorizedHandler';
 import MembershipHandler from '../src/components/MembershipHandler';
@@ -82,10 +83,12 @@ function RootLayoutContent() {
     <ThemeProvider value={DefaultTheme}>
       <ConfirmProvider>
         <ToastProvider>
-          <UnauthorizedHandler />
-          <MembershipHandler />
-          <RootLayoutNav />
-          <StatusBar style="dark" />
+          <NotificationsProvider>
+            <UnauthorizedHandler />
+            <MembershipHandler />
+            <RootLayoutNav />
+            <StatusBar style="dark" />
+          </NotificationsProvider>
         </ToastProvider>
       </ConfirmProvider>
     </ThemeProvider>
