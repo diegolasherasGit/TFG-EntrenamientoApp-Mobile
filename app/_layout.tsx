@@ -9,6 +9,7 @@ import { ConfirmProvider } from '../src/context/ConfirmContext';
 import { ToastProvider } from '../src/context/ToastContext';
 import { usePushNotifications } from '../src/hooks/usePushNotifications';
 import UnauthorizedHandler from '../src/components/UnauthorizedHandler';
+import MembershipHandler from '../src/components/MembershipHandler';
 
 // Monitorización de errores. Solo se activa si hay DSN configurado (EXPO_PUBLIC_SENTRY_DSN),
 // de modo que en desarrollo y en los tests Sentry permanece inactivo.
@@ -41,7 +42,7 @@ function RootLayoutNav() {
   useEffect(() => {
     if (isLoading) return;
 
-    const inAuthGroup = segments[0] === '(tabs)' || segments[0] === 'settings' || segments[0] === '(admin)' || segments[0] === 'coach' || segments[0] === 'notifications' || segments[0] === 'athlete';
+    const inAuthGroup = segments[0] === '(tabs)' || segments[0] === 'settings' || segments[0] === '(admin)' || segments[0] === 'coach' || segments[0] === 'notifications' || segments[0] === 'athlete' || segments[0] === 'no-membership';
 
     if (!token && inAuthGroup) {
       // Si el usuario no tiene sesion y está en una zona privada, forzamos /login
@@ -65,6 +66,7 @@ function RootLayoutNav() {
       <Stack.Screen name="(admin)" options={{ headerShown: false }} />
       <Stack.Screen name="coach" options={{ headerShown: false }} />
       <Stack.Screen name="athlete" options={{ headerShown: false }} />
+      <Stack.Screen name="no-membership" options={{ headerShown: false }} />
       <Stack.Screen name="settings" options={{ headerShown: false, presentation: 'modal' }} />
       <Stack.Screen name="notifications" options={{ title: 'Notificaciones', presentation: 'modal' }} />
     </Stack>
@@ -79,6 +81,7 @@ function RootLayoutContent() {
       <ConfirmProvider>
         <ToastProvider>
           <UnauthorizedHandler />
+          <MembershipHandler />
           <RootLayoutNav />
           <StatusBar style="dark" />
         </ToastProvider>

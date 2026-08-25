@@ -27,6 +27,12 @@ export function setUnauthorizedHandler(handler: (() => void | Promise<void>) | n
     unauthorizedHandler = handler;
 }
 
+let membershipRequiredHandler: (() => void | Promise<void>) | null = null;
+
+export function setMembershipRequiredHandler(handler: (() => void | Promise<void>) | null) {
+    membershipRequiredHandler = handler;
+}
+
 const AUTH_ROUTES_NO_LOGOUT = /\/users\/(login|register|forgot-password|reset-password|google-login|verify-email)(\/|$|\?)/;
 
 function isPublicAuthRequest(config?: InternalAxiosRequestConfig): boolean {
@@ -50,6 +56,13 @@ api.interceptors.response.use(
     async (error: AxiosError) => {
         if (error.response?.status === 401 && !isPublicAuthRequest(error.config) && unauthorizedHandler) {
             await unauthorizedHandler();
+        }
+        // El backend marca con code 'NO_ACTIVE_MEMBERSHIP' los 403 por falta de
+        // abono activo en Bulderland (distintos de un 403 de permisos). En ese caso
+        // llevamos al usuario a la pantalla informativa en vez de cerrar sesión.
+        const data = error.response?.data as { code?: string } | undefined;
+        if (error.response?.status === 403 && data?.code === 'NO_ACTIVE_MEMBERSHIP' && membershipRequiredHandler) {
+            await membershipRequiredHandler();
         }
         return Promise.reject(error);
     }
