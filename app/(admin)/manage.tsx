@@ -309,7 +309,7 @@ export default function ManageScreen() {
                             style={[styles.filterChip, roleFilter === value && styles.filterChipActive]}
                             onPress={() => setRoleFilter(value)}
                         >
-                            <Text style={[styles.filterChipText, roleFilter === value && styles.filterChipTextActive]}>{label}</Text>
+                            <Text style={[styles.filterChipText, roleFilter === value && styles.filterChipTextActive]} numberOfLines={1}>{label}</Text>
                         </TouchableOpacity>
                     ))}
                 </ScrollView>
