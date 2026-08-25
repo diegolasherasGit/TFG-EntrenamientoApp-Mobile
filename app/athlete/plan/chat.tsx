@@ -1,13 +1,13 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import {
     View, Text, StyleSheet, FlatList, TextInput, TouchableOpacity,
-    ActivityIndicator, KeyboardAvoidingView, Platform, Alert
+    ActivityIndicator, KeyboardAvoidingView, Platform, Image
 } from 'react-native';
+import { useToast } from '../../../src/context/ToastContext';
 import { Colors } from '../../../constants/theme';
 import { Ionicons } from '@expo/vector-icons';
 import api from '../../../src/api/axiosConfig';
 import { useLocalSearchParams } from 'expo-router';
-import { useAppTheme } from '../../../src/context/ThemeContext';
 import { useAuth } from '../../../src/context/AuthContext';
 import { io, Socket } from 'socket.io-client';
 
@@ -16,9 +16,8 @@ const SOCKET_URL = API_URL.replace(/\/api\/?$/, '');
 
 export default function AthletePlanChatScreen() {
     const { planId, planName } = useLocalSearchParams<{ planId: string; planName: string }>();
-    const { activeTheme } = useAppTheme();
     const { token, user } = useAuth();
-    const styles = getStyles(activeTheme);
+    const toast = useToast();
 
     const [messages, setMessages] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
@@ -69,7 +68,7 @@ export default function AthletePlanChatScreen() {
         if (!text.trim() || !socketRef.current) return;
         setSending(true);
         socketRef.current.emit('send_message', { planId, text: text.trim() }, (response: any) => {
-            if (response?.error) Alert.alert('Error', response.error);
+            if (response?.error) toast.error('No se pudo enviar', response.error);
             setSending(false);
         });
         setText('');
@@ -77,7 +76,7 @@ export default function AthletePlanChatScreen() {
 
     const isOwnMessage = (msg: any) => {
         const senderId = msg.sender?._id || msg.sender?.id || msg.sender;
-        const userId = user?.id || (user as any)?._id;
+        const userId = user?.id || user?._id;
         return senderId?.toString() === userId?.toString();
     };
 
@@ -89,9 +88,21 @@ export default function AthletePlanChatScreen() {
     const renderMessage = ({ item }: { item: any }) => {
         const own = isOwnMessage(item);
         const senderName = item.sender?.name || 'Usuario';
+        const senderPhoto = item.sender?.photo;
         return (
             <View style={[styles.messageBubbleWrapper, own ? styles.ownWrapper : styles.otherWrapper]}>
-                {!own && <Text style={styles.senderName}>{senderName}</Text>}
+                {!own && (
+                    <View style={styles.senderInfo}>
+                        {senderPhoto ? (
+                            <Image source={{ uri: senderPhoto }} style={styles.senderAvatar} />
+                        ) : (
+                            <View style={[styles.senderAvatar, styles.senderAvatarDefault]}>
+                                <Text style={styles.senderAvatarText}>{senderName.charAt(0).toUpperCase()}</Text>
+                            </View>
+                        )}
+                        <Text style={styles.senderName}>{senderName}</Text>
+                    </View>
+                )}
                 <View style={[styles.messageBubble, own ? styles.ownBubble : styles.otherBubble]}>
                     <Text style={[styles.messageText, own ? styles.ownText : styles.otherText]}>{item.text}</Text>
                     <Text style={[styles.timeText, own ? styles.ownTime : styles.otherTime]}>{formatTime(item.createdAt)}</Text>
@@ -103,7 +114,7 @@ export default function AthletePlanChatScreen() {
     if (loading) {
         return (
             <View style={styles.centerContainer}>
-                <ActivityIndicator size="large" color={Colors[activeTheme].primary} />
+                <ActivityIndicator size="large" color={Colors.primary} />
             </View>
         );
     }
@@ -115,7 +126,7 @@ export default function AthletePlanChatScreen() {
             keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
         >
             <View style={styles.chatHeader}>
-                <Ionicons name="chatbubbles" size={22} color={Colors[activeTheme].primary} />
+                <Ionicons name="chatbubbles" size={22} color={Colors.primary} />
                 <Text style={styles.chatHeaderText}>{planName || 'Chat del Plan'}</Text>
             </View>
 
@@ -128,7 +139,7 @@ export default function AthletePlanChatScreen() {
                 contentContainerStyle={styles.messagesList}
                 ListEmptyComponent={
                     <View style={styles.emptyContainer}>
-                        <Ionicons name="chatbubble-ellipses-outline" size={60} color={Colors[activeTheme].border} />
+                        <Ionicons name="chatbubble-ellipses-outline" size={60} color={Colors.border} />
                         <Text style={styles.emptyText}>No hay mensajes aún.{'\n'}¡Sé el primero en escribir!</Text>
                     </View>
                 }
@@ -141,7 +152,7 @@ export default function AthletePlanChatScreen() {
                     value={text}
                     onChangeText={setText}
                     placeholder="Escribe un mensaje..."
-                    placeholderTextColor={Colors[activeTheme].icon}
+                    placeholderTextColor={Colors.icon}
                     multiline
                     maxLength={1000}
                 />
@@ -162,42 +173,46 @@ export default function AthletePlanChatScreen() {
     );
 }
 
-const getStyles = (theme: 'light' | 'dark') => StyleSheet.create({
-    container: { flex: 1, backgroundColor: Colors[theme].surface },
-    centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors[theme].surface },
+const styles = StyleSheet.create({
+    container: { flex: 1, backgroundColor: Colors.surface },
+    centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.surface },
     chatHeader: {
-        flexDirection: 'row', alignItems: 'center', padding: 14,
-        backgroundColor: Colors[theme].background, borderBottomWidth: 1, borderColor: Colors[theme].border,
+        flexDirection: 'row', alignItems: 'center', padding: 16,
+        backgroundColor: Colors.background, borderBottomWidth: 1, borderColor: Colors.border,
     },
-    chatHeaderText: { fontSize: 17, fontWeight: '700', color: Colors[theme].text, marginLeft: 10 },
+    chatHeaderText: { fontSize: 17, fontWeight: '700', color: Colors.text, marginLeft: 12 },
     messagesList: { paddingHorizontal: 14, paddingVertical: 10 },
     messageBubbleWrapper: { marginBottom: 8, maxWidth: '80%' },
     ownWrapper: { alignSelf: 'flex-end' },
     otherWrapper: { alignSelf: 'flex-start' },
-    senderName: { fontSize: 11, fontWeight: '600', color: Colors[theme].primary, marginBottom: 3, marginLeft: 6 },
+    senderName: { fontSize: 11, fontWeight: '600', color: Colors.link, marginBottom: 3, marginLeft: 6 },
+    senderInfo: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
+    senderAvatar: { width: 24, height: 24, borderRadius: 12, marginRight: 8 },
+    senderAvatarDefault: { backgroundColor: Colors.secondary, justifyContent: 'center', alignItems: 'center' },
+    senderAvatarText: { color: '#fff', fontSize: 12, fontWeight: '700' },
     messageBubble: { padding: 10, paddingHorizontal: 14, borderRadius: 18 },
-    ownBubble: { backgroundColor: Colors[theme].primary, borderBottomRightRadius: 4 },
-    otherBubble: { backgroundColor: Colors[theme].background, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: Colors[theme].border },
+    ownBubble: { backgroundColor: Colors.primary, borderBottomRightRadius: 4 },
+    otherBubble: { backgroundColor: Colors.background, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: Colors.border },
     messageText: { fontSize: 15, lineHeight: 20 },
     ownText: { color: '#fff' },
-    otherText: { color: Colors[theme].text },
+    otherText: { color: Colors.text },
     timeText: { fontSize: 10, marginTop: 4, alignSelf: 'flex-end' },
     ownTime: { color: 'rgba(255,255,255,0.7)' },
-    otherTime: { color: Colors[theme].icon },
+    otherTime: { color: Colors.icon },
     emptyContainer: { alignItems: 'center', paddingTop: 60, transform: [{ scaleY: -1 }] },
-    emptyText: { textAlign: 'center', color: Colors[theme].icon, fontSize: 15, marginTop: 16 },
+    emptyText: { textAlign: 'center', color: Colors.icon, fontSize: 15, marginTop: 16 },
     inputBar: {
         flexDirection: 'row', alignItems: 'flex-end', padding: 10,
         paddingBottom: Platform.OS === 'ios' ? 24 : 10,
-        backgroundColor: Colors[theme].background, borderTopWidth: 1, borderColor: Colors[theme].border,
+        backgroundColor: Colors.background, borderTopWidth: 1, borderColor: Colors.border,
     },
     textInput: {
-        flex: 1, minHeight: 42, maxHeight: 120, backgroundColor: Colors[theme].surface,
+        flex: 1, minHeight: 42, maxHeight: 120, backgroundColor: Colors.surface,
         borderRadius: 21, paddingHorizontal: 16, paddingVertical: 10, fontSize: 15,
-        color: Colors[theme].text, borderWidth: 1, borderColor: Colors[theme].border, marginRight: 10,
+        color: Colors.text, borderWidth: 1, borderColor: Colors.border, marginRight: 10,
     },
     sendButton: {
-        width: 42, height: 42, borderRadius: 21, backgroundColor: Colors[theme].primary,
+        width: 42, height: 42, borderRadius: 21, backgroundColor: Colors.primary,
         justifyContent: 'center', alignItems: 'center',
     },
     sendButtonDisabled: { opacity: 0.5 },
