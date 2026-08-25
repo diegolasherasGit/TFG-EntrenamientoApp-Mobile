@@ -12,6 +12,7 @@ import { useConfirm } from '../../src/context/ConfirmContext';
 import { Calendar } from 'react-native-calendars';
 import type { Href } from 'expo-router';
 import { downloadAndShareExcel } from '../../src/utils/exportExcel';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // ───────────────────────────────────────────────
 // Coach Plan Management
@@ -21,6 +22,7 @@ function CoachWorkoutsScreen() {
   const router = useRouter();
   const styles = coachStyles;
   const toast = useToast();
+  const insets = useSafeAreaInsets();
   const [plans, setPlans] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -180,7 +182,7 @@ function CoachWorkoutsScreen() {
         }
       />
 
-      <TouchableOpacity testID="fab-create-plan" style={styles.fab} onPress={() => setModalVisible(true)}>
+      <TouchableOpacity testID="fab-create-plan" style={[styles.fab, { bottom: 30 + insets.bottom }]} onPress={() => setModalVisible(true)}>
         <Ionicons name="add" size={28} color="#fff" />
       </TouchableOpacity>
 

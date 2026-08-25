@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../../constants/theme';
 import { useConfirm } from '../../../src/context/ConfirmContext';
 import api from '../../../src/api/axiosConfig';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface TechniqueVideo {
     _id: string;
@@ -27,6 +28,7 @@ export default function TechniqueVideosList() {
     const router = useRouter();
     const confirm = useConfirm();
     const toast = useToast();
+    const insets = useSafeAreaInsets();
     const [videos, setVideos] = useState<TechniqueVideo[]>([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
@@ -151,7 +153,7 @@ export default function TechniqueVideosList() {
                 />
             )}
 
-            <TouchableOpacity testID="admin-technique-fab" style={styles.fab} onPress={() => router.push('/(admin)/technique/create')}>
+            <TouchableOpacity testID="admin-technique-fab" style={[styles.fab, { bottom: 30 + insets.bottom }]} onPress={() => router.push('/(admin)/technique/create')}>
                 <Ionicons name="add" size={30} color="#fff" />
             </TouchableOpacity>
         </View>

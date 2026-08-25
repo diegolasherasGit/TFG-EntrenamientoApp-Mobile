@@ -8,4 +8,10 @@ jest.mock('react-native-keyboard-controller', () =>
     require('react-native-keyboard-controller/jest')
 );
 
+// Mock oficial de react-native-safe-area-context (sin SafeAreaProvider real en los tests,
+// useSafeAreaInsets() lanzaría; este mock da insets en 0 por defecto)
+jest.mock('react-native-safe-area-context', () =>
+    require('react-native-safe-area-context/jest/mock').default
+);
+
 jest.setTimeout(15000);

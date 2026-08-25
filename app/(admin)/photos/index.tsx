@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../../constants/theme';
 import { useConfirm } from '../../../src/context/ConfirmContext';
 import api from '../../../src/api/axiosConfig';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 interface ExercisePhoto {
     _id: string;
@@ -28,6 +29,7 @@ export default function ExercisePhotosList() {
     const router = useRouter();
     const confirm = useConfirm();
     const toast = useToast();
+    const insets = useSafeAreaInsets();
     const [photos, setPhotos] = useState<ExercisePhoto[]>([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
@@ -147,7 +149,7 @@ export default function ExercisePhotosList() {
                 />
             )}
 
-            <TouchableOpacity testID="admin-photos-fab" style={styles.fab} onPress={() => router.push('/(admin)/photos/create' as Href)}>
+            <TouchableOpacity testID="admin-photos-fab" style={[styles.fab, { bottom: 30 + insets.bottom }]} onPress={() => router.push('/(admin)/photos/create' as Href)}>
                 <Ionicons name="add" size={30} color="#fff" />
             </TouchableOpacity>
         </View>

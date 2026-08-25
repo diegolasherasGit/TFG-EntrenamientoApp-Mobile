@@ -13,6 +13,7 @@ import { formatWorkoutTime, getExerciseDisplayFields, formatDistance, parseDista
 import { formatClock } from '../../../src/utils/timer';
 import { useWorkoutTimer } from '../../../src/hooks/useWorkoutTimer';
 import WorkoutTimerModal from '../../../src/components/WorkoutTimerModal';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const draftCache: { [workoutId: string]: { exercises: any[], notes: string, signature: string } } = {};
 
@@ -22,6 +23,7 @@ export default function AthleteWorkoutScreen() {
     const { user } = useAuth();
     const toast = useToast();
     const confirm = useConfirm();
+    const insets = useSafeAreaInsets();
 
     const [workout, setWorkout] = useState<any>(null);
     const [loading, setLoading] = useState(true);
@@ -583,7 +585,7 @@ export default function AthleteWorkoutScreen() {
 
         <TouchableOpacity
             testID="open-timer-btn"
-            style={styles.timerFab}
+            style={[styles.timerFab, { bottom: 24 + insets.bottom }]}
             onPress={() => setTimerModalVisible(true)}
             activeOpacity={0.85}
         >

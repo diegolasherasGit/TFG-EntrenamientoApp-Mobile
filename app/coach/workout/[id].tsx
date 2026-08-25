@@ -8,11 +8,13 @@ import api from '../../../src/api/axiosConfig';
 import { useLocalSearchParams } from 'expo-router';
 import { useConfirm } from '../../../src/context/ConfirmContext';
 import { buildExercisePayload, getExerciseDisplayFields, normalizeExercisesForSave, formatDistance, parseDistance, ExerciseTrackingType, DistanceUnit } from '../../../src/utils/training';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function CoachWorkoutScreen() {
     const { id } = useLocalSearchParams();
     const confirm = useConfirm();
     const toast = useToast();
+    const insets = useSafeAreaInsets();
     const [workout, setWorkout] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const [modalVisible, setModalVisible] = useState(false);
@@ -325,7 +327,7 @@ export default function CoachWorkoutScreen() {
                 }
             />
 
-            <TouchableOpacity testID="add-exercise-fab" style={styles.fab} onPress={() => setModalVisible(true)}>
+            <TouchableOpacity testID="add-exercise-fab" style={[styles.fab, { bottom: 30 + insets.bottom }]} onPress={() => setModalVisible(true)}>
                 <Ionicons name="add" size={28} color="#fff" />
             </TouchableOpacity>
 
