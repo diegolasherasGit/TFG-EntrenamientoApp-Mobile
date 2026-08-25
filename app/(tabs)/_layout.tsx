@@ -1,7 +1,7 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '../../constants/theme';
 import { useAuth } from '../../src/context/AuthContext';
 import NotificationBell from '../../src/components/NotificationBell';
@@ -9,6 +9,7 @@ import NotificationBell from '../../src/components/NotificationBell';
 export default function TabLayout() {
   const { user } = useAuth();
   const isCoach = user?.role === 'coach';
+  const insets = useSafeAreaInsets();
 
   return (
     <Tabs
@@ -18,8 +19,11 @@ export default function TabLayout() {
         tabBarStyle: {
           backgroundColor: Colors.background,
           borderTopColor: Colors.border,
-          height: Platform.OS === 'ios' ? 88 : 70, // Mayor altura para evitar botones de sistema
-          paddingBottom: Platform.OS === 'ios' ? 28 : 12,
+          // Alto base + el espacio real que ocupe la barra de sistema en este
+          // dispositivo (no un número fijo adivinado, que se queda corto en
+          // móviles con una barra de navegación más alta de lo habitual).
+          height: 56 + insets.bottom,
+          paddingBottom: insets.bottom + 8,
           paddingTop: 8,
         },
         headerStyle: {
