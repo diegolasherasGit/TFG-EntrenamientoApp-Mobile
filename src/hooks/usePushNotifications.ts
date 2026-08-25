@@ -7,20 +7,23 @@ import { useRouter } from 'expo-router';
 import api from '../api/axiosConfig';
 import { useAuth } from '../context/AuthContext';
 import { getUserId } from '../types/user';
+import type { Href } from 'expo-router';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowAlert: true,
     shouldPlaySound: true,
     shouldSetBadge: false,
+    shouldShowBanner: true,
+    shouldShowList: true,
   }),
 });
 
 export function usePushNotifications() {
   const [expoPushToken, setExpoPushToken] = useState('');
   const [notification, setNotification] = useState<Notifications.Notification | undefined>(undefined);
-  const notificationListener = useRef<Notifications.Subscription>();
-  const responseListener = useRef<Notifications.Subscription>();
+  const notificationListener = useRef<Notifications.Subscription | undefined>(undefined);
+  const responseListener = useRef<Notifications.Subscription | undefined>(undefined);
   const router = useRouter();
   const { user } = useAuth();
 
@@ -46,17 +49,13 @@ export function usePushNotifications() {
       const url = response.notification.request.content.data?.path;
       if (url) {
         // Redirigir si la notificación tiene una ruta
-        router.push(url as any);
+        router.push(url as Href);
       }
     });
 
     return () => {
-      if (notificationListener.current && typeof Notifications.removeNotificationSubscription === 'function') {
-        Notifications.removeNotificationSubscription(notificationListener.current);
-      }
-      if (responseListener.current && typeof Notifications.removeNotificationSubscription === 'function') {
-        Notifications.removeNotificationSubscription(responseListener.current);
-      }
+      notificationListener.current?.remove();
+      responseListener.current?.remove();
     };
   }, [user]);
 

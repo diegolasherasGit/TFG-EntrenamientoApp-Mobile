@@ -1,14 +1,14 @@
 import React, { useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { Colors } from '../constants/theme';
-import { useAppTheme } from '../src/context/ThemeContext';
+import { useConfirm } from '../src/context/ConfirmContext';
 import { useNotifications } from '../src/hooks/useNotifications';
 
 export default function NotificationsScreen() {
-  const { activeTheme } = useAppTheme();
-  const themeColors = Colors[activeTheme];
+  const themeColors = Colors;
+  const confirm = useConfirm();
   const { notifications, loading, error, refresh, markAsRead, markAllAsRead, deleteNotification } = useNotifications();
 
   // Marcar automáticamente todas como leídas al abrir la pantalla
@@ -22,9 +22,11 @@ export default function NotificationsScreen() {
   );
 
   const renderItem = ({ item }: { item: any }) => (
-    <TouchableOpacity 
+    <TouchableOpacity
+      testID={`notification-item-${item._id}`}
       style={[
-        styles.notificationItem, 
+        styles.notificationItem,
+        { borderBottomColor: themeColors.border },
         { backgroundColor: item.read ? themeColors.background : themeColors.surface },
         !item.read && { borderLeftWidth: 4, borderLeftColor: themeColors.primary }
       ]}
@@ -32,27 +34,32 @@ export default function NotificationsScreen() {
         if (!item.read) markAsRead(item._id);
       }}
     >
-      <View style={styles.iconContainer}>
-        <Ionicons 
+      <View style={[styles.iconContainer, { backgroundColor: themeColors.border }]}>
+        <Ionicons
           name={item.type === 'plan_assigned' ? 'clipboard' : 'notifications'} 
           size={24} 
           color={themeColors.primary} 
         />
       </View>
       <View style={styles.contentContainer}>
-        <Text style={[styles.title, { color: themeColors.text }]}>{item.title}</Text>
-        <Text style={[styles.message, { color: themeColors.text + '99' }]}>{item.message}</Text>
+        <Text style={[styles.title, { color: themeColors.text }]} numberOfLines={2}>{item.title}</Text>
+        <Text style={[styles.message, { color: themeColors.text + '99' }]} numberOfLines={4}>{item.message}</Text>
         <Text style={[styles.time, { color: themeColors.text + '66' }]}>
           {new Date(item.createdAt).toLocaleDateString()} {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
         </Text>
       </View>
-      <TouchableOpacity 
+      <TouchableOpacity
+        testID={`notification-delete-${item._id}`}
         style={styles.deleteButton}
-        onPress={() => {
-          Alert.alert('Eliminar', '¿Seguro que quieres eliminar esta notificación?', [
-            { text: 'Cancelar', style: 'cancel' },
-            { text: 'Eliminar', style: 'destructive', onPress: () => deleteNotification(item._id) }
-          ]);
+        onPress={async () => {
+          const ok = await confirm({
+            title: 'Eliminar notificación',
+            message: '¿Seguro que quieres eliminar esta notificación?',
+            confirmText: 'Eliminar',
+            destructive: true,
+            icon: 'trash-outline',
+          });
+          if (ok) deleteNotification(item._id);
         }}
       >
         <Ionicons name="trash-outline" size={20} color={themeColors.error || '#FF3B30'} />
@@ -62,7 +69,7 @@ export default function NotificationsScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: themeColors.background }]}>
-      <View style={styles.header}>
+      <View style={[styles.header, { borderBottomColor: themeColors.border }]}>
         <Text style={[styles.headerTitle, { color: themeColors.text }]}>Tus Notificaciones</Text>
       </View>
 
@@ -104,7 +111,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#ccc',
   },
   headerTitle: {
     fontSize: 24,
@@ -114,7 +120,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     padding: 15,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#ccc',
     alignItems: 'center',
   },
   iconContainer: {
@@ -122,7 +127,6 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#00000010',
     justifyContent: 'center',
     alignItems: 'center',
   },
