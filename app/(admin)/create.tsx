@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { Text, TextInput } from '@/src/components/ScaledText';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useToast } from '../../src/context/ToastContext';
 import { Colors } from '../../constants/theme';
 import api from '../../src/api/axiosConfig';
@@ -13,6 +14,7 @@ export default function CreatePrivilegedUser() {
     const router = useRouter();
     const { user } = useAuth();
     const toast = useToast();
+    const insets = useSafeAreaInsets();
 
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
@@ -122,7 +124,7 @@ export default function CreatePrivilegedUser() {
                 </View>
             </View>
 
-            <TouchableOpacity testID="admin-create-submit" style={styles.submitBtn} onPress={handleCreate} disabled={loading}>
+            <TouchableOpacity testID="admin-create-submit" style={[styles.submitBtn, { marginBottom: 20 + insets.bottom }]} onPress={handleCreate} disabled={loading}>
                 {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Crear Usuario</Text>}
             </TouchableOpacity>
         </View>
