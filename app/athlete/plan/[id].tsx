@@ -8,11 +8,15 @@ import api from '../../../src/api/axiosConfig';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { formatWorkoutTime, parseWorkoutsList } from '../../../src/utils/training';
 import type { Href } from 'expo-router';
+import { useAuth } from '../../../src/context/AuthContext';
+import { getUserId } from '../../../src/types/user';
 
 export default function AthletePlanScreen() {
     const toast = useToast();
     const { id } = useLocalSearchParams();
     const router = useRouter();
+    const { user } = useAuth();
+    const myId = getUserId(user);
     const [plan, setPlan] = useState<any>(null);
     const [workouts, setWorkouts] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
@@ -54,6 +58,9 @@ export default function AthletePlanScreen() {
         </TouchableOpacity>
     );
 
+    // "Compañeros" = el resto de inscritos en el plan, sin incluirse a uno mismo.
+    const teammates = (plan?.athletes || []).filter((a: any) => (a._id || a.id) !== myId);
+
     const renderAthleteItem = ({ item }: { item: any }) => (
         <View style={styles.athleteBubble}>
             <View style={styles.athleteAvatar}>
@@ -89,10 +96,10 @@ export default function AthletePlanScreen() {
             </View>
 
             <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Tus Compañeros ({plan?.athletes?.length || 0})</Text>
-                {plan?.athletes && plan.athletes.length > 0 ? (
+                <Text style={styles.sectionTitle}>Tus Compañeros ({teammates.length})</Text>
+                {teammates.length > 0 ? (
                     <FlatList
-                        data={plan.athletes}
+                        data={teammates}
                         horizontal
                         showsHorizontalScrollIndicator={false}
                         keyExtractor={(item) => item._id || item.id}
@@ -100,7 +107,7 @@ export default function AthletePlanScreen() {
                         contentContainerStyle={styles.athletesList}
                     />
                 ) : (
-                    <Text style={styles.emptyText}>No hay compañeros inscritos en este plan.</Text>
+                    <Text style={styles.emptyText}>No hay más compañeros inscritos en este plan.</Text>
                 )}
             </View>
 

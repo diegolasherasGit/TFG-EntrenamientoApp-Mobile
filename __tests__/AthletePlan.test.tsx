@@ -16,6 +16,11 @@ jest.mock('../src/api/axiosConfig', () => ({
     }
 }));
 
+jest.mock('../src/context/AuthContext', () => ({
+    ...jest.requireActual('../src/context/AuthContext'),
+    useAuth: () => ({ user: { id: 'me', role: 'athlete' }, isLoading: false }),
+}));
+
 describe('AthletePlanScreen', () => {
     beforeEach(() => {
         jest.clearAllMocks();
@@ -54,6 +59,33 @@ describe('AthletePlanScreen', () => {
         expect(getByText('Tus Compañeros (2)')).toBeTruthy();
         expect(getByText('Atleta A')).toBeTruthy();
         expect(getByText('Atleta B')).toBeTruthy();
+    });
+
+    it('No debería mostrarse a uno mismo en la lista de compañeros', async () => {
+        const planWithSelf = {
+            ...mockPlan,
+            athletes: [
+                { _id: 'me', name: 'Yo Mismo' },
+                { _id: 'a1', name: 'Atleta A' },
+            ],
+        };
+        (api.get as jest.Mock).mockImplementation((url: string) => {
+            if (url.includes('/training/plans/')) return Promise.resolve({ data: { plan: planWithSelf } });
+            if (url.includes('/training/workouts/plan/')) {
+                return Promise.resolve({ data: { workouts: mockWorkouts, total: 1, count: 1 } });
+            }
+            return Promise.reject(new Error('Not found'));
+        });
+
+        const { getByText, queryByText } = render(<AthletePlanScreen />);
+
+        await waitFor(() => {
+            expect(getByText('Plan Triatlón')).toBeTruthy();
+        });
+
+        expect(getByText('Tus Compañeros (1)')).toBeTruthy();
+        expect(getByText('Atleta A')).toBeTruthy();
+        expect(queryByText('Yo Mismo')).toBeNull();
     });
 
     it('Debería renderizar las sesiones del plan', async () => {
