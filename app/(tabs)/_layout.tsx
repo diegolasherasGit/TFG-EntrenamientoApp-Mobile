@@ -1,31 +1,29 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Platform, View } from 'react-native';
+import { Platform } from 'react-native';
 import { Colors } from '../../constants/theme';
-import { useAppTheme } from '../../src/context/ThemeContext';
 import { useAuth } from '../../src/context/AuthContext';
 import NotificationBell from '../../src/components/NotificationBell';
 
 export default function TabLayout() {
-  const { activeTheme } = useAppTheme();
   const { user } = useAuth();
   const isCoach = user?.role === 'coach';
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[activeTheme].primary,
-        tabBarInactiveTintColor: Colors[activeTheme].icon,
+        tabBarActiveTintColor: Colors.primary,
+        tabBarInactiveTintColor: Colors.icon,
         tabBarStyle: {
-          backgroundColor: Colors[activeTheme].background,
-          borderTopColor: Colors[activeTheme].border,
+          backgroundColor: Colors.background,
+          borderTopColor: Colors.border,
           height: Platform.OS === 'ios' ? 88 : 70, // Mayor altura para evitar botones de sistema
           paddingBottom: Platform.OS === 'ios' ? 28 : 12,
           paddingTop: 8,
         },
         headerStyle: {
-          backgroundColor: Colors[activeTheme].primary,
+          backgroundColor: Colors.primary,
         },
         headerTintColor: '#fff',
         headerTitleStyle: {
@@ -37,7 +35,9 @@ export default function TabLayout() {
         name="index"
         options={{
           title: 'Panel',
+          // @ts-expect-error tabBarTestID works at runtime but not in expo-router types
           tabBarTestID: 'tab-panel',
+          tabBarAccessibilityLabel: 'tab-panel',
           tabBarIcon: ({ color }) => <Ionicons name="home" size={24} color={color} />,
         }}
       />
@@ -45,7 +45,9 @@ export default function TabLayout() {
         name="workouts"
         options={{
           title: isCoach ? 'Mis Planes' : 'Entrenar',
+          // @ts-expect-error tabBarTestID works at runtime but not in expo-router types
           tabBarTestID: 'tab-workouts',
+          tabBarAccessibilityLabel: 'tab-workouts',
           tabBarIcon: ({ color }) => (
             <Ionicons name={isCoach ? 'clipboard' : 'fitness'} size={24} color={color} />
           ),
@@ -55,7 +57,9 @@ export default function TabLayout() {
         name="profile"
         options={{
           title: 'Perfil',
+          // @ts-expect-error tabBarTestID works at runtime but not in expo-router types
           tabBarTestID: 'tab-profile',
+          tabBarAccessibilityLabel: 'tab-profile',
           tabBarIcon: ({ color }) => <Ionicons name="person" size={24} color={color} />,
         }}
       />
@@ -63,7 +67,9 @@ export default function TabLayout() {
         name="calendar"
         options={{
           title: 'Calendario',
+          // @ts-expect-error tabBarTestID works at runtime but not in expo-router types
           tabBarTestID: 'tab-calendar',
+          tabBarAccessibilityLabel: 'tab-calendar',
           tabBarIcon: ({ color }) => <Ionicons name="calendar" size={24} color={color} />,
         }}
       />
@@ -71,7 +77,9 @@ export default function TabLayout() {
         name="stats"
         options={{
           title: 'Estadísticas',
+          // @ts-expect-error tabBarTestID works at runtime but not in expo-router types
           tabBarTestID: 'tab-stats',
+          tabBarAccessibilityLabel: 'tab-stats',
           tabBarIcon: ({ color }) => <Ionicons name="stats-chart" size={24} color={color} />,
         }}
       />

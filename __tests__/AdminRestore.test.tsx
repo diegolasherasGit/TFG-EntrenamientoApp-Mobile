@@ -48,7 +48,7 @@ describe('RestoreUser Screen', () => {
 
         fireEvent.press(getByTestId('restore-user-juan@test.com'));
         expect(Alert.alert).toHaveBeenCalledWith(
-            'Confirmar Restauración',
+            'Restaurar cuenta',
             expect.stringContaining('juan@test.com'),
             expect.any(Array)
         );
@@ -71,11 +71,11 @@ describe('RestoreUser Screen', () => {
 
         // Simular confirmación en el Alert
         const alertCalls = (Alert.alert as jest.Mock).mock.calls;
-        const confirmCall = alertCalls.find(call => call[0] === 'Confirmar Restauración');
+        const confirmCall = alertCalls.find(call => call[0] === 'Restaurar cuenta');
         expect(confirmCall).toBeDefined();
 
         const buttons = confirmCall[2];
-        const confirmButton = buttons.find((btn: any) => btn.text === 'Sí, Restaurar');
+        const confirmButton = buttons.find((btn: any) => btn.text === 'Sí, restaurar');
         expect(confirmButton).toBeDefined();
 
         confirmButton.onPress();
@@ -89,8 +89,7 @@ describe('RestoreUser Screen', () => {
 
         expect(Alert.alert).toHaveBeenCalledWith(
             '¡Restaurado!',
-            'Cuenta restaurada con éxito.',
-            expect.any(Array)
+            'Cuenta restaurada con éxito.'
         );
     });
 
@@ -113,13 +112,13 @@ describe('RestoreUser Screen', () => {
 
         // Simular confirmación en el Alert
         const alertCalls = (Alert.alert as jest.Mock).mock.calls;
-        const confirmCall = alertCalls.find(call => call[0] === 'Confirmar Restauración');
+        const confirmCall = alertCalls.find(call => call[0] === 'Restaurar cuenta');
         const buttons = confirmCall[2];
-        const confirmButton = buttons.find((btn: any) => btn.text === 'Sí, Restaurar');
+        const confirmButton = buttons.find((btn: any) => btn.text === 'Sí, restaurar');
         confirmButton.onPress();
 
         await waitFor(() => {
-            expect(Alert.alert).toHaveBeenCalledWith('Error', 'Error de servidor');
+            expect(Alert.alert).toHaveBeenCalledWith('No se pudo restaurar', 'Error de servidor');
         });
     });
 });

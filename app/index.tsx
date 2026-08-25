@@ -8,8 +8,8 @@ export default function Index() {
 
     if (isLoading) {
         return (
-            <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-                <ActivityIndicator size="large" color={Colors.light.primary} />
+            <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }} testID="loading-screen">
+                <ActivityIndicator size="large" color={Colors.primary} testID="activity-indicator" />
             </View>
         );
     }

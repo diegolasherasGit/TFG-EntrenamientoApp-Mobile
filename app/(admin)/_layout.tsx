@@ -1,17 +1,15 @@
 import { Stack } from 'expo-router';
 import { Colors } from '../../constants/theme';
-import { useAppTheme } from '../../src/context/ThemeContext';
 import NotificationBell from '../../src/components/NotificationBell';
 
 export default function AdminLayout() {
-    const { activeTheme } = useAppTheme();
     return (
         <Stack screenOptions={{ 
-            headerStyle: { backgroundColor: Colors[activeTheme].background }, 
-            headerTintColor: Colors[activeTheme].text,
-            headerRight: () => <NotificationBell color={Colors[activeTheme].text} />
+            headerStyle: { backgroundColor: Colors.background }, 
+            headerTintColor: Colors.text,
+            headerRight: () => <NotificationBell color={Colors.text} />
         }}>
-            <Stack.Screen name="index" options={{ title: 'Panel de Administrador', headerShown: false }} />
+            <Stack.Screen name="index" options={{ headerTitle: '', headerShadowVisible: false }} />
             <Stack.Screen name="create" options={{ title: 'Crear Usuario', presentation: 'modal' }} />
             <Stack.Screen name="restore" options={{ title: 'Restaurar Cuenta', presentation: 'modal' }} />
             <Stack.Screen name="stats" options={{ title: 'Estadísticas' }} />

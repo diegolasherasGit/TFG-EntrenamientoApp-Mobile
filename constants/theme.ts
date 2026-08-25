@@ -1,40 +1,29 @@
 /**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
+ * Paleta única de colores de la app (solo tema claro).
  */
 
 import { Platform } from 'react-native';
 
-const tintColorLight = '#0084c9';
-const tintColorDark = '#ffcc00';
+// Azul de marca oscurecido a #0079b5: texto blanco encima da 4.77:1 (cumple
+// WCAG 1.4.3 para texto normal; antes #0084c9 daba 4.08:1, por debajo de 4.5).
+const tintColor = '#0079b5';
 
 export const Colors = {
-  light: {
-    text: '#212121',
-    background: '#ffffff',
-    surface: '#f8f8f8',
-    primary: '#0084c9',
-    secondary: '#014d7a',
-    accent: '#ffcc00',
-    tint: tintColorLight,
-    icon: '#687076',
-    border: '#e0e0e0',
-    tabIconDefault: '#687076',
-    tabIconSelected: tintColorLight,
-  },
-  dark: {
-    text: '#ffffff',
-    background: '#151718',
-    surface: '#2a2a2a',
-    primary: '#0084c9',
-    secondary: '#014d7a',
-    accent: '#ffcc00',
-    tint: tintColorDark,
-    icon: '#9BA1A6',
-    border: '#404040',
-    tabIconDefault: '#9BA1A6',
-    tabIconSelected: tintColorDark,
-  },
+  text: '#212121',
+  background: '#ffffff',
+  surface: '#f8f8f8',
+  primary: '#0079b5',
+  // Azul para texto/enlaces. Coincide con primary (cumple sobre blanco).
+  link: '#0079b5',
+  secondary: '#014d7a',
+  accent: '#ffcc00',
+  tint: tintColor,
+  icon: '#687076',
+  border: '#e0e0e0',
+  error: '#FF3B30',
+  success: '#4CAF50',
+  tabIconDefault: '#687076',
+  tabIconSelected: tintColor,
 };
 
 export const Fonts = Platform.select({

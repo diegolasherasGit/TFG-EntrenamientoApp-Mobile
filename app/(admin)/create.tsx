@@ -1,17 +1,16 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, StyleSheet, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { useToast } from '../../src/context/ToastContext';
 import { Colors } from '../../constants/theme';
 import api from '../../src/api/axiosConfig';
 import { useAuth } from '../../src/context/AuthContext';
 import { getUserId } from '../../src/types/user';
 import { useRouter } from 'expo-router';
-import { useAppTheme } from '../../src/context/ThemeContext';
 
 export default function CreatePrivilegedUser() {
     const router = useRouter();
     const { user } = useAuth();
-    const { activeTheme } = useAppTheme();
-    const styles = getStyles(activeTheme);
+    const toast = useToast();
 
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
@@ -21,7 +20,7 @@ export default function CreatePrivilegedUser() {
 
     const handleCreate = async () => {
         if (!name || !email || !password) {
-            Alert.alert('Error', 'Por favor, rellena todos los campos.');
+            toast.error('Faltan algunos datos', 'Rellena todos los campos para crear el usuario.');
             return;
         }
 
@@ -36,12 +35,11 @@ export default function CreatePrivilegedUser() {
                 role,
             });
 
-            Alert.alert('¡Éxito!', `El usuario ${role} ha sido creado correctamente.`, [
-                { text: 'OK', onPress: () => router.back() }
-            ]);
+            toast.success('¡Éxito!', `El usuario ${role} ha sido creado correctamente.`);
+            router.back();
         } catch (error: any) {
-            const msg = error.response?.data?.message || 'Ha ocurrido un error al crear el usuario.';
-            Alert.alert('Error', msg);
+            const msg = error.response?.data?.message || 'No hemos podido crear el usuario. Inténtalo de nuevo.';
+            toast.error('No se pudo crear', msg);
         } finally {
             setLoading(false);
         }
@@ -57,7 +55,7 @@ export default function CreatePrivilegedUser() {
                     testID="admin-create-name"
                     style={styles.input}
                     placeholder="Ej: Laura Pérez"
-                    placeholderTextColor={Colors[activeTheme].icon}
+                    placeholderTextColor={Colors.icon}
                     value={name}
                     onChangeText={setName}
                     autoCapitalize="words"
@@ -70,7 +68,7 @@ export default function CreatePrivilegedUser() {
                     testID="admin-create-email"
                     style={styles.input}
                     placeholder="ejemplo@entrenamiento.com"
-                    placeholderTextColor={Colors[activeTheme].icon}
+                    placeholderTextColor={Colors.icon}
                     value={email}
                     onChangeText={setEmail}
                     keyboardType="email-address"
@@ -83,12 +81,15 @@ export default function CreatePrivilegedUser() {
                 <TextInput
                     testID="admin-create-password"
                     style={styles.input}
-                    placeholder="Mínimo 7 caracteres con mayúscula y número"
-                    placeholderTextColor={Colors[activeTheme].icon}
+                    placeholder="Contraseña"
+                    placeholderTextColor={Colors.icon}
                     value={password}
                     onChangeText={setPassword}
+                    autoCapitalize="none"
+                    autoCorrect={false}
                     secureTextEntry
                 />
+                <Text style={styles.hint}>Mínimo 7 caracteres, con al menos una mayúscula y un número.</Text>
             </View>
 
             <View style={styles.roleContainer}>
@@ -116,18 +117,19 @@ export default function CreatePrivilegedUser() {
     );
 }
 
-const getStyles = (theme: 'light' | 'dark') => StyleSheet.create({
-    container: { flex: 1, backgroundColor: Colors[theme].background, padding: 20 },
-    title: { fontSize: 24, fontWeight: 'bold', color: Colors[theme].text, marginBottom: 20 },
+const styles = StyleSheet.create({
+    container: { flex: 1, backgroundColor: Colors.background, padding: 20 },
+    title: { fontSize: 24, fontWeight: 'bold', color: Colors.text, marginBottom: 20 },
     inputContainer: { marginBottom: 16 },
-    label: { fontSize: 14, color: Colors[theme].icon, marginBottom: 8, fontWeight: '600' },
-    input: { backgroundColor: Colors[theme].surface, borderWidth: 1, borderColor: Colors[theme].border, padding: 14, borderRadius: 8, fontSize: 16, color: Colors[theme].text },
+    label: { fontSize: 14, color: Colors.icon, marginBottom: 8, fontWeight: '600' },
+    hint: { fontSize: 13, color: Colors.icon, marginTop: 6, lineHeight: 18 },
+    input: { backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, padding: 14, borderRadius: 8, fontSize: 16, color: Colors.text },
     roleContainer: { marginBottom: 30 },
-    roleButtons: { flexDirection: 'row', gap: 10 },
-    roleBtn: { flex: 1, padding: 14, borderRadius: 8, borderWidth: 1, borderColor: Colors[theme].border, alignItems: 'center' },
-    roleBtnActive: { backgroundColor: Colors[theme].primary, borderColor: Colors[theme].primary },
-    roleText: { color: Colors[theme].icon, fontWeight: '600', fontSize: 16 },
+    roleButtons: { flexDirection: 'row', gap: 16 },
+    roleBtn: { flex: 1, padding: 14, borderRadius: 8, borderWidth: 1, borderColor: Colors.border, alignItems: 'center' },
+    roleBtnActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+    roleText: { color: Colors.icon, fontWeight: '600', fontSize: 16 },
     roleTextActive: { color: '#fff' },
-    submitBtn: { backgroundColor: Colors[theme].primary, padding: 16, borderRadius: 12, alignItems: 'center', marginTop: 'auto', marginBottom: 20 },
+    submitBtn: { backgroundColor: Colors.primary, padding: 16, borderRadius: 12, alignItems: 'center', marginTop: 'auto', marginBottom: 20 },
     submitText: { color: '#fff', fontSize: 18, fontWeight: 'bold' }
 });

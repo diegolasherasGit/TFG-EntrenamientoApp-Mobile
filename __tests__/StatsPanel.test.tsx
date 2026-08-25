@@ -33,7 +33,7 @@ describe('StatsPanel', () => {
         role: 'athlete',
         summary: {
           totalCompleted: 12,
-          bestLifts: 3,
+          totalHours: 14.5,
           weeklyAdherence: 75,
           scheduledThisWeek: 4,
           completedThisWeek: 3,
@@ -93,7 +93,7 @@ describe('StatsPanel', () => {
     await waitFor(() => {
       expect(getByText('Estadísticas del entrenador')).toBeTruthy();
       expect(getByText('Actividad del equipo')).toBeTruthy();
-      expect(getByText('Atletas que necesitan seguimiento')).toBeTruthy();
+      expect(getByText('Escaladores/as que necesitan seguimiento')).toBeTruthy();
       expect(getByText('Resumen rápido')).toBeTruthy();
     });
   });

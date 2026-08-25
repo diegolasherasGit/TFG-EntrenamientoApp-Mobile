@@ -2,12 +2,12 @@ import { getUserId, normalizeUser } from '../src/types/user';
 
 describe('user utils', () => {
   it('getUserId devuelve id cuando existe', () => {
-    expect(getUserId({ id: 'abc', name: 'A', email: 'a@b.com', role: 'athlete' })).toBe('abc');
+    expect(getUserId({ id: 'abc' })).toBe('abc');
   });
 
   it('getUserId usa _id como fallback', () => {
     expect(
-      getUserId({ _id: 'mongo123', name: 'A', email: 'a@b.com', role: 'coach' } as Parameters<typeof getUserId>[0] & { id?: string })
+      getUserId({ _id: 'mongo123' })
     ).toBe('mongo123');
   });
 

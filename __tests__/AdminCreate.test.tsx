@@ -36,7 +36,7 @@ describe('CreatePrivilegedUser Screen', () => {
         );
 
         fireEvent.press(getByText('Crear Usuario'));
-        expect(Alert.alert).toHaveBeenCalledWith('Error', expect.any(String));
+        expect(Alert.alert).toHaveBeenCalledWith('Faltan algunos datos', expect.any(String));
     });
 
     it('Permite cambiar el rol entre Entrenador y Administrador', () => {
@@ -62,7 +62,7 @@ describe('CreatePrivilegedUser Screen', () => {
 
         fireEvent.changeText(getByPlaceholderText('Ej: Laura Pérez'), 'Test User');
         fireEvent.changeText(getByPlaceholderText('ejemplo@entrenamiento.com'), 'test@coach.com');
-        fireEvent.changeText(getByPlaceholderText('Mínimo 7 caracteres con mayúscula y número'), 'Password123');
+        fireEvent.changeText(getByPlaceholderText('Contraseña'), 'Password123');
 
         fireEvent.press(getByText('Crear Usuario'));
 
@@ -74,6 +74,6 @@ describe('CreatePrivilegedUser Screen', () => {
             }));
         });
 
-        expect(Alert.alert).toHaveBeenCalledWith('¡Éxito!', expect.any(String), expect.any(Array));
+        expect(Alert.alert).toHaveBeenCalledWith('¡Éxito!', expect.any(String));
     });
 });

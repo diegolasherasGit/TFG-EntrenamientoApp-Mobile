@@ -4,7 +4,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import { getUserId } from '../../types/user';
-import { useAppTheme } from '../../context/ThemeContext';
 import api from '../../api/axiosConfig';
 import SimpleBarChart from '../charts/SimpleBarChart';
 import SimpleBarChartWithMeta from '../charts/SimpleBarChartWithMeta';
@@ -21,27 +20,23 @@ function SummaryCard({
   label,
   value,
   icon,
-  theme,
   accent,
 }: {
   label: string;
   value: string | number;
   icon: keyof typeof Ionicons.glyphMap;
-  theme: 'light' | 'dark';
   accent?: string;
 }) {
-  const styles = getStyles(theme);
   return (
     <View style={styles.summaryCard}>
-      <Ionicons name={icon} size={22} color={accent || Colors[theme].primary} />
+      <Ionicons name={icon} size={22} color={accent || Colors.primary} />
       <Text style={styles.summaryValue}>{value}</Text>
       <Text style={styles.summaryLabel}>{label}</Text>
     </View>
   );
 }
 
-function ChartSection({ title, subtitle, children, theme }: { title: string; subtitle?: string; children: React.ReactNode; theme: 'light' | 'dark' }) {
-  const styles = getStyles(theme);
+function ChartSection({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
     <View style={styles.chartCard}>
       <Text style={styles.chartTitle}>{title}</Text>
@@ -51,32 +46,30 @@ function ChartSection({ title, subtitle, children, theme }: { title: string; sub
   );
 }
 
-function AthleteStats({ data, theme }: { data: DashboardResponse; theme: 'light' | 'dark' }) {
+function AthleteStats({ data }: { data: DashboardResponse }) {
   const s = data.summary;
   const weekly = (data.charts.weeklyActivity as { label: string; completed: number; scheduled: number }[]) || [];
   const topExercises = (data.charts.topExercises as { label: string; value: number }[]) || [];
 
   return (
     <>
-      <View style={getStyles(theme).summaryGrid}>
-        <SummaryCard theme={theme} icon="checkmark-done" label="Sesiones hechas" value={s.totalCompleted ?? 0} />
-        <SummaryCard theme={theme} icon="trophy" label="Récords (PR)" value={s.bestLifts ?? 0} accent={Colors[theme].accent} />
-        <SummaryCard theme={theme} icon="pulse" label="Adherencia sem." value={`${s.weeklyAdherence ?? 0}%`} />
-        <SummaryCard theme={theme} icon="calendar" label="Esta semana" value={`${s.completedThisWeek ?? 0}/${s.scheduledThisWeek ?? 0}`} />
+      <View style={styles.summaryGrid}>
+        <SummaryCard icon="checkmark-done" label="Sesiones hechas" value={s.totalCompleted ?? 0} />
+        <SummaryCard icon="time" label="Horas totales" value={`${s.totalHours ?? 0}h`} accent={Colors.accent} />
+        <SummaryCard icon="pulse" label="Adherencia sem." value={`${s.weeklyAdherence ?? 0}%`} />
+        <SummaryCard icon="calendar" label="Esta semana" value={`${s.completedThisWeek ?? 0}/${s.scheduledThisWeek ?? 0}`} />
       </View>
-      <ChartSection theme={theme} title="Actividad semanal" subtitle="Sesiones completadas vs programadas (últimas 4 semanas)">
+      <ChartSection title="Actividad semanal" subtitle="Sesiones completadas vs programadas (últimas 4 semanas)">
         <WeeklyActivityChart
           data={weekly}
-          theme={theme}
-          completedColor={Colors[theme].primary}
-          scheduledColor={Colors[theme].border}
+          completedColor={Colors.primary}
+          scheduledColor={Colors.border}
         />
       </ChartSection>
-      <ChartSection theme={theme} title="Ejercicios más practicados" subtitle="Según tus registros de entrenamiento">
+      <ChartSection title="Ejercicios más practicados" subtitle="Según tus registros de entrenamiento">
         <SimpleBarChart
           data={topExercises}
-          color={Colors[theme].secondary}
-          theme={theme}
+          color={Colors.secondary}
           emptyMessage="Completa sesiones para ver tus ejercicios más frecuentes"
         />
       </ChartSection>
@@ -84,13 +77,12 @@ function AthleteStats({ data, theme }: { data: DashboardResponse; theme: 'light'
   );
 }
 
-function CoachInsights({ insights, theme }: { insights: string[]; theme: 'light' | 'dark' }) {
-  const styles = getStyles(theme);
+function CoachInsights({ insights }: { insights: string[] }) {
   if (!insights.length) return null;
   return (
     <View style={styles.insightsBox}>
       <View style={styles.insightsHeader}>
-        <Ionicons name="bulb" size={18} color={Colors[theme].accent} />
+        <Ionicons name="bulb" size={18} color={Colors.accent} />
         <Text style={styles.insightsTitle}>Resumen rápido</Text>
       </View>
       {insights.map((text) => (
@@ -102,7 +94,7 @@ function CoachInsights({ insights, theme }: { insights: string[]; theme: 'light'
   );
 }
 
-function CoachStats({ data, theme }: { data: DashboardResponse; theme: 'light' | 'dark' }) {
+function CoachStats({ data }: { data: DashboardResponse }) {
   const s = data.summary;
   const weeklyTeam = (data.charts.weeklyTeamActivity as { label: string; completed: number; scheduled: number }[]) || [];
   const topAthletes = (data.charts.topAthletes as { label: string; value: number }[]) || [];
@@ -111,61 +103,54 @@ function CoachStats({ data, theme }: { data: DashboardResponse; theme: 'light' |
 
   return (
     <>
-      <CoachInsights insights={data.insights || []} theme={theme} />
+      <CoachInsights insights={data.insights || []} />
 
-      <View style={getStyles(theme).summaryGrid}>
-        <SummaryCard theme={theme} icon="people" label="Atletas activos" value={`${s.activeAthletesThisWeek ?? 0}/${s.athletesManaged ?? 0}`} />
-        <SummaryCard theme={theme} icon="alert-circle" label="Pendientes" value={s.pendingSessionsThisWeek ?? 0} accent="#e65100" />
-        <SummaryCard theme={theme} icon="pulse" label="Equipo esta sem." value={`${s.teamWeeklyAdherence ?? 0}%`} />
-        <SummaryCard theme={theme} icon="clipboard" label="Planes activos" value={s.activePlans ?? 0} />
+      <View style={styles.summaryGrid}>
+        <SummaryCard icon="people" label="Escaladores/as activos" value={`${s.activeAthletesThisWeek ?? 0}/${s.athletesManaged ?? 0}`} />
+        <SummaryCard icon="alert-circle" label="Pendientes" value={s.pendingSessionsThisWeek ?? 0} accent="#e65100" />
+        <SummaryCard icon="pulse" label="Equipo esta sem." value={`${s.teamWeeklyAdherence ?? 0}%`} />
+        <SummaryCard icon="clipboard" label="Planes activos" value={s.activePlans ?? 0} />
       </View>
 
       <ChartSection
-        theme={theme}
         title="Actividad del equipo"
-        subtitle="Sesiones que tus atletas han completado vs las programadas (últimas 4 semanas)"
+        subtitle="Sesiones que tus escaladores/as han completado vs las programadas (últimas 4 semanas)"
       >
         <WeeklyActivityChart
           data={weeklyTeam}
-          theme={theme}
-          completedColor={Colors[theme].primary}
-          scheduledColor={Colors[theme].border}
+          completedColor={Colors.primary}
+          scheduledColor={Colors.border}
         />
       </ChartSection>
 
       <ChartSection
-        theme={theme}
-        title="Atletas que necesitan seguimiento"
+        title="Escaladores/as que necesitan seguimiento"
         subtitle="Sesiones pendientes de esta semana — ideal para un mensaje o recordatorio"
       >
         <SimpleBarChartWithMeta
           data={athletesAtRisk}
           color="#e65100"
-          theme={theme}
           unit=" pend."
-          emptyMessage="¡Genial! Ningún atleta con sesiones pendientes esta semana"
+          emptyMessage="¡Genial! Ningún escalador/a con sesiones pendientes esta semana"
         />
       </ChartSection>
 
-      <ChartSection theme={theme} title="Más activos esta semana" subtitle="Quién está cumpliendo mejor el plan">
+      <ChartSection title="Más activos esta semana" subtitle="Quién está cumpliendo mejor el plan">
         <SimpleBarChart
           data={topAthletes}
-          color={Colors[theme].primary}
-          theme={theme}
+          color={Colors.primary}
           unit=" ses."
           emptyMessage="Aún no hay entrenos registrados esta semana"
         />
       </ChartSection>
 
       <ChartSection
-        theme={theme}
         title="Rendimiento por plan"
         subtitle="Cumplimiento de la semana actual en cada plan"
       >
         <SimpleBarChart
           data={planWeekly}
-          color={Colors[theme].secondary}
-          theme={theme}
+          color={Colors.secondary}
           unit="%"
           maxValue={100}
           emptyMessage="Programa sesiones esta semana para ver el rendimiento por plan"
@@ -175,27 +160,26 @@ function CoachStats({ data, theme }: { data: DashboardResponse; theme: 'light' |
   );
 }
 
-function AdminStats({ data, theme }: { data: DashboardResponse; theme: 'light' | 'dark' }) {
+function AdminStats({ data }: { data: DashboardResponse }) {
   const s = data.summary;
   const usersByRole = (data.charts.usersByRole as { label: string; value: number }[]) || [];
   const dailyActivity = (data.charts.dailyActivity as { label: string; value: number }[]) || [];
 
   return (
     <>
-      <View style={getStyles(theme).summaryGrid}>
-        <SummaryCard theme={theme} icon="people" label="Usuarios" value={s.totalUsers ?? 0} />
-        <SummaryCard theme={theme} icon="clipboard" label="Planes activos" value={s.activePlans ?? 0} />
-        <SummaryCard theme={theme} icon="shield-checkmark" label="Verificados" value={s.verifiedUsers ?? 0} />
-        <SummaryCard theme={theme} icon="fitness" label="Logs totales" value={s.completedLogs ?? 0} accent={Colors[theme].accent} />
+      <View style={styles.summaryGrid}>
+        <SummaryCard icon="people" label="Usuarios" value={s.totalUsers ?? 0} />
+        <SummaryCard icon="clipboard" label="Planes activos" value={s.activePlans ?? 0} />
+        <SummaryCard icon="shield-checkmark" label="Verificados" value={s.verifiedUsers ?? 0} />
+        <SummaryCard icon="fitness" label="Logs totales" value={s.completedLogs ?? 0} accent={Colors.accent} />
       </View>
-      <ChartSection theme={theme} title="Usuarios por rol" subtitle="Distribución de cuentas activas en la plataforma">
-        <SimpleBarChart data={usersByRole} color={Colors[theme].primary} theme={theme} />
+      <ChartSection title="Usuarios por rol" subtitle="Distribución de cuentas activas en la plataforma">
+        <SimpleBarChart data={usersByRole} color={Colors.primary} />
       </ChartSection>
-      <ChartSection theme={theme} title="Actividad diaria" subtitle="Sesiones registradas en los últimos 7 días">
+      <ChartSection title="Actividad diaria" subtitle="Sesiones registradas en los últimos 7 días">
         <SimpleBarChart
           data={dailyActivity}
-          color={Colors[theme].secondary}
-          theme={theme}
+          color={Colors.secondary}
           emptyMessage="Sin registros de entrenamiento esta semana"
         />
       </ChartSection>
@@ -205,8 +189,6 @@ function AdminStats({ data, theme }: { data: DashboardResponse; theme: 'light' |
 
 export default function StatsPanel() {
   const { user } = useAuth();
-  const { activeTheme } = useAppTheme();
-  const styles = getStyles(activeTheme);
   const [data, setData] = useState<DashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -248,7 +230,7 @@ export default function StatsPanel() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color={Colors[activeTheme].primary} />
+        <ActivityIndicator size="large" color={Colors.primary} />
       </View>
     );
   }
@@ -267,62 +249,61 @@ export default function StatsPanel() {
       {!data ? (
         <Text style={styles.error}>No se pudieron cargar las estadísticas.</Text>
       ) : data.role === 'athlete' ? (
-        <AthleteStats data={data} theme={activeTheme} />
+        <AthleteStats data={data} />
       ) : data.role === 'coach' ? (
-        <CoachStats data={data} theme={activeTheme} />
+        <CoachStats data={data} />
       ) : (
-        <AdminStats data={data} theme={activeTheme} />
+        <AdminStats data={data} />
       )}
     </ScrollView>
   );
 }
 
-const getStyles = (theme: 'light' | 'dark') =>
-  StyleSheet.create({
-    container: { flex: 1, backgroundColor: Colors[theme].surface },
+const styles = StyleSheet.create({
+    container: { flex: 1, backgroundColor: Colors.surface },
     content: { paddingBottom: 32 },
-    center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors[theme].surface },
-    header: { padding: 20, backgroundColor: Colors[theme].background, borderBottomWidth: 1, borderColor: Colors[theme].border },
-    title: { fontSize: 22, fontWeight: '800', color: Colors[theme].text },
-    subtitle: { fontSize: 14, color: Colors[theme].icon, marginTop: 4 },
+    center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.surface },
+    header: { padding: 20, backgroundColor: Colors.background, borderBottomWidth: 1, borderColor: Colors.border },
+    title: { fontSize: 22, fontWeight: '800', color: Colors.text },
+    subtitle: { fontSize: 14, color: Colors.icon, marginTop: 4 },
     summaryGrid: { flexDirection: 'row', flexWrap: 'wrap', padding: 12, gap: 10 },
     summaryCard: {
       width: '47%',
-      backgroundColor: Colors[theme].background,
+      backgroundColor: Colors.background,
       borderRadius: 12,
       padding: 14,
       borderWidth: 1,
-      borderColor: Colors[theme].border,
+      borderColor: Colors.border,
       alignItems: 'flex-start',
       gap: 4,
     },
-    summaryValue: { fontSize: 22, fontWeight: '800', color: Colors[theme].text },
-    summaryLabel: { fontSize: 12, color: Colors[theme].icon },
+    summaryValue: { fontSize: 22, fontWeight: '800', color: Colors.text },
+    summaryLabel: { fontSize: 12, color: Colors.icon },
     chartCard: {
       marginHorizontal: 16,
       marginBottom: 16,
-      backgroundColor: Colors[theme].background,
+      backgroundColor: Colors.background,
       borderRadius: 16,
       padding: 16,
       borderWidth: 1,
-      borderColor: Colors[theme].border,
+      borderColor: Colors.border,
     },
-    chartTitle: { fontSize: 16, fontWeight: '700', color: Colors[theme].text, marginBottom: 4 },
-    chartSubtitle: { fontSize: 12, color: Colors[theme].icon, marginBottom: 16 },
-    error: { textAlign: 'center', color: Colors[theme].icon, marginTop: 40, paddingHorizontal: 24 },
+    chartTitle: { fontSize: 16, fontWeight: '700', color: Colors.text, marginBottom: 4 },
+    chartSubtitle: { fontSize: 12, color: Colors.icon, marginBottom: 16 },
+    error: { textAlign: 'center', color: Colors.icon, marginTop: 40, paddingHorizontal: 24 },
     insightsBox: {
       marginHorizontal: 16,
       marginTop: 16,
       marginBottom: 4,
-      backgroundColor: Colors[theme].background,
+      backgroundColor: Colors.background,
       borderRadius: 12,
       padding: 14,
       borderLeftWidth: 4,
-      borderLeftColor: Colors[theme].accent,
+      borderLeftColor: Colors.accent,
       borderWidth: 1,
-      borderColor: Colors[theme].border,
+      borderColor: Colors.border,
     },
     insightsHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
-    insightsTitle: { fontSize: 14, fontWeight: '700', color: Colors[theme].text },
-    insightLine: { fontSize: 13, color: Colors[theme].icon, lineHeight: 20, marginBottom: 4 },
+    insightsTitle: { fontSize: 14, fontWeight: '700', color: Colors.text },
+    insightLine: { fontSize: 13, color: Colors.icon, lineHeight: 20, marginBottom: 4 },
   });

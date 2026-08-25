@@ -28,7 +28,7 @@ describe('ChangePasswordModal', () => {
 
     const onClose = jest.fn();
     const { getByTestId, getByPlaceholderText } = render(
-      <ChangePasswordModal visible userId="user1" onClose={onClose} theme="light" />
+      <ChangePasswordModal visible userId="user1" onClose={onClose} />
     );
 
     fireEvent.changeText(getByPlaceholderText('Contraseña actual'), 'OldPass1');

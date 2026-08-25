@@ -7,7 +7,6 @@ export type BarDatumWithMeta = { label: string; value: number; secondaryLabel?: 
 type Props = {
   data: BarDatumWithMeta[];
   color: string;
-  theme: 'light' | 'dark';
   unit?: string;
   emptyMessage?: string;
 };
@@ -16,11 +15,9 @@ type Props = {
 export default function SimpleBarChartWithMeta({
   data,
   color,
-  theme,
   unit = '',
   emptyMessage = 'Sin datos',
 }: Props) {
-  const styles = getStyles(theme);
   const max = Math.max(...data.map((d) => d.value), 1);
 
   if (!data.length) {
@@ -55,21 +52,20 @@ export default function SimpleBarChartWithMeta({
   );
 }
 
-const getStyles = (theme: 'light' | 'dark') =>
-  StyleSheet.create({
+const styles = StyleSheet.create({
     container: { gap: 12 },
     row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    label: { width: 72, fontSize: 12, fontWeight: '600', color: Colors[theme].text },
+    label: { width: 72, fontSize: 12, fontWeight: '600', color: Colors.text },
     track: {
       flex: 1,
       height: 14,
-      backgroundColor: Colors[theme].border,
+      backgroundColor: Colors.border,
       borderRadius: 7,
       overflow: 'hidden',
     },
     fill: { height: '100%', borderRadius: 7 },
     metaCol: { width: 44, alignItems: 'flex-end' },
-    value: { fontSize: 12, fontWeight: '700', color: Colors[theme].text },
-    secondary: { fontSize: 9, color: Colors[theme].icon },
-    empty: { fontSize: 14, color: Colors[theme].icon, textAlign: 'center', paddingVertical: 16 },
+    value: { fontSize: 12, fontWeight: '700', color: Colors.text },
+    secondary: { fontSize: 9, color: Colors.icon },
+    empty: { fontSize: 14, color: Colors.icon, textAlign: 'center', paddingVertical: 16 },
   });

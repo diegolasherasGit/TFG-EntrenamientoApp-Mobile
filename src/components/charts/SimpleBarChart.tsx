@@ -7,7 +7,6 @@ export type BarDatum = { label: string; value: number };
 type Props = {
   data: BarDatum[];
   color: string;
-  theme: 'light' | 'dark';
   unit?: string;
   emptyMessage?: string;
   maxValue?: number;
@@ -16,12 +15,10 @@ type Props = {
 export default function SimpleBarChart({
   data,
   color,
-  theme,
   unit = '',
   emptyMessage = 'Sin datos todavía',
   maxValue,
 }: Props) {
-  const styles = getStyles(theme);
   const max = maxValue ?? Math.max(...data.map((d) => d.value), 1);
 
   if (!data.length) {
@@ -51,19 +48,18 @@ export default function SimpleBarChart({
   );
 }
 
-const getStyles = (theme: 'light' | 'dark') =>
-  StyleSheet.create({
+const styles = StyleSheet.create({
     container: { gap: 12 },
     row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    label: { width: 72, fontSize: 12, fontWeight: '600', color: Colors[theme].text },
+    label: { width: 72, fontSize: 12, fontWeight: '600', color: Colors.text },
     track: {
       flex: 1,
       height: 14,
-      backgroundColor: Colors[theme].border,
+      backgroundColor: Colors.border,
       borderRadius: 7,
       overflow: 'hidden',
     },
     fill: { height: '100%', borderRadius: 7 },
-    value: { width: 40, fontSize: 12, fontWeight: '700', color: Colors[theme].icon, textAlign: 'right' },
-    empty: { fontSize: 14, color: Colors[theme].icon, textAlign: 'center', paddingVertical: 16 },
+    value: { width: 40, fontSize: 12, fontWeight: '700', color: Colors.icon, textAlign: 'right' },
+    empty: { fontSize: 14, color: Colors.icon, textAlign: 'center', paddingVertical: 16 },
   });

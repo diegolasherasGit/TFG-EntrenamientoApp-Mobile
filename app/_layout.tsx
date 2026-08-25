@@ -1,12 +1,26 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
+import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { AuthProvider, useAuth } from '../src/context/AuthContext';
 import 'react-native-reanimated';
-import { AppThemeProvider, useAppTheme } from '../src/context/ThemeContext';
+import { ConfirmProvider } from '../src/context/ConfirmContext';
+import { ToastProvider } from '../src/context/ToastContext';
 import { usePushNotifications } from '../src/hooks/usePushNotifications';
 import UnauthorizedHandler from '../src/components/UnauthorizedHandler';
+
+// Desactivar DevLoadingView en desarrollo
+if (__DEV__) {
+  try {
+    const { NativeModules } = require('react-native');
+    const NativeDevSettings = NativeModules?.DevSettings;
+    if (NativeDevSettings?.setDevLoadingViewEnabled) {
+      NativeDevSettings.setDevLoadingViewEnabled(false);
+    }
+  } catch (e) {
+    console.warn('No se pudo desactivar DevLoadingView:', e);
+  }
+}
 
 function RootLayoutNav() {
   const { token, user, isLoading } = useAuth();
@@ -47,14 +61,17 @@ function RootLayoutNav() {
 }
 
 function RootLayoutContent() {
-  const { activeTheme } = useAppTheme();
   usePushNotifications(); // Inicializar y registrar push notifications
 
   return (
-    <ThemeProvider value={activeTheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <UnauthorizedHandler />
-      <RootLayoutNav />
-      <StatusBar style={activeTheme === 'dark' ? 'light' : 'dark'} />
+    <ThemeProvider value={DefaultTheme}>
+      <ConfirmProvider>
+        <ToastProvider>
+          <UnauthorizedHandler />
+          <RootLayoutNav />
+          <StatusBar style="dark" />
+        </ToastProvider>
+      </ConfirmProvider>
     </ThemeProvider>
   );
 }
@@ -62,9 +79,7 @@ function RootLayoutContent() {
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <AppThemeProvider>
-        <RootLayoutContent />
-      </AppThemeProvider>
+      <RootLayoutContent />
     </AuthProvider>
   );
 }
