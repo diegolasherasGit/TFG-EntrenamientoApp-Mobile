@@ -118,3 +118,35 @@ export function normalizeExercisesForSave(exercises: any[]) {
     exercisePhoto: ex?.exercisePhoto?._id ?? ex?.exercisePhoto ?? null,
   }));
 }
+
+export function formatWorkoutTime(workout: any): string {
+  const rawTime = typeof workout?.time === 'string' ? workout.time.trim() : '';
+  if (rawTime) {
+    return rawTime;
+  }
+
+  const date = new Date(workout?.date);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+
+  const hours = date.getHours();
+  const minutes = date.getMinutes();
+  if (hours === 0 && minutes === 0) {
+    return '';
+  }
+
+  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+export function getWorkoutSortValue(workout: any): number {
+  const date = new Date(workout?.date);
+  if (Number.isNaN(date.getTime())) {
+    return 0;
+  }
+
+  const [hours = '0', minutes = '0'] = formatWorkoutTime(workout).split(':');
+  const copy = new Date(date);
+  copy.setHours(parseInt(hours, 10) || 0, parseInt(minutes, 10) || 0, 0, 0);
+  return copy.getTime();
+}

@@ -1,12 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, FlatList } from 'react-native';
 import { Calendar, LocaleConfig } from 'react-native-calendars';
 import { Colors } from '../../constants/theme';
 import api from '../../src/api/axiosConfig';
 import { useAuth } from '../../src/context/AuthContext';
 import { getUserId } from '../../src/types/user';
-import { useAppTheme } from '../../src/context/ThemeContext';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { formatWorkoutTime, getWorkoutSortValue } from '../../src/utils/training';
+import type { Href } from 'expo-router';
 
 // Configurar calendario al español
 LocaleConfig.locales['es'] = {
@@ -18,12 +20,20 @@ LocaleConfig.locales['es'] = {
 };
 LocaleConfig.defaultLocale = 'es';
 
+// Clave de fecha en hora LOCAL (no UTC) para agrupar las sesiones y seleccionar "hoy".
+// Con toISOString() (UTC), de madrugada en zonas con desfase positivo el día se
+// desplazaba (p. ej. "hoy" salía como el día anterior y no se veían las sesiones).
+const toLocalDateKey = (d: Date | string) => {
+    const x = new Date(d);
+    const mm = String(x.getMonth() + 1).padStart(2, '0');
+    const dd = String(x.getDate()).padStart(2, '0');
+    return `${x.getFullYear()}-${mm}-${dd}`;
+};
+
 export default function CalendarScreen() {
     const { user } = useAuth();
     const router = useRouter();
-    const { activeTheme } = useAppTheme();
-    const styles = getStyles(activeTheme);
-    const today = new Date().toISOString().split('T')[0];
+    const today = toLocalDateKey(new Date());
 
     const [workoutsByDate, setWorkoutsByDate] = useState<{ [date: string]: any[] }>({});
     const [markedDates, setMarkedDates] = useState<{ [date: string]: any }>({});
@@ -32,45 +42,93 @@ export default function CalendarScreen() {
 
     const [workouts, setWorkouts] = useState<any[]>([]);
 
-    useEffect(() => {
-        fetchCalendarData();
-    }, []);
+    useFocusEffect(
+        useCallback(() => {
+            const fetchCalendarData = async () => {
+                if (!user) return;
+                try {
+                    setLoading(true);
+                    const userId = getUserId(user);
 
-    const fetchCalendarData = async () => {
-        if (!user) return;
-        try {
-            setLoading(true);
-            const res = await api.get(`/training/workouts/calendar/my-calendar?userId=${getUserId(user)}&role=${user.role}`);
-            setWorkouts(res.data);
+                    const [calendarRes, logsRes] = await Promise.all([
+                        api.get(`/training/workouts/calendar/my-calendar?userId=${userId}&role=${user.role}`),
+                        user.role === 'athlete' ? api.get(`/training/logs/athlete/${userId}`).catch(() => ({ data: { logs: [] } })) : Promise.resolve({ data: { logs: [] } })
+                    ]);
 
-            const byDate: { [date: string]: any[] } = {};
-            res.data.forEach((w: any) => {
-                const dateKey = new Date(w.date).toISOString().split('T')[0];
-                if (!byDate[dateKey]) byDate[dateKey] = [];
-                byDate[dateKey].push({
-                    name: w.name,
-                    id: w._id,
-                    planName: w.plan?.name || 'Plan de entrenamiento',
-                    exercisesCount: w.exercises?.length || 0,
-                });
-            });
-            setWorkoutsByDate(byDate);
-        } catch (error) {
-            console.error('Error fetching calendar data:', error);
-        } finally {
-            setLoading(false);
-        }
-    };
+                    setWorkouts(calendarRes.data);
+                    const allLogs = logsRes.data?.logs || [];
+
+                    const completedWorkoutIds = new Set(
+                        allLogs.filter((l: any) => l.completed).map((l: any) => l.workout?._id || l.workout)
+                    );
+
+                    const byDate: { [date: string]: any[] } = {};
+                    calendarRes.data.forEach((w: any) => {
+                        const dateKey = toLocalDateKey(w.date);
+                        if (!byDate[dateKey]) byDate[dateKey] = [];
+
+                        byDate[dateKey].push({
+                            name: w.name,
+                            id: w._id,
+                            planName: w.plan?.name || 'Plan de entrenamiento',
+                            exercisesCount: w.exercises?.length || 0,
+                            date: w.date,
+                            time: w.time,
+                            _id: w._id,
+                        });
+                    });
+
+                    // Calcular estado de completado secuencial por día
+                    Object.keys(byDate).forEach(dateKey => {
+                        const dayWorkouts = byDate[dateKey];
+                        // Ordenar por fecha
+                        dayWorkouts.sort((a: any, b: any) => getWorkoutSortValue(a) - getWorkoutSortValue(b));
+                        
+                        // Contar cuántos están completados
+                        const completedCount = dayWorkouts.filter((w: any) => 
+                            completedWorkoutIds.has(w._id)
+                        ).length;
+                        
+                        // Marcar el estado secuencial
+                        dayWorkouts.forEach((w: any, index: number) => {
+                            if (index < completedCount) {
+                                // Ya completado
+                                w.completed = true;
+                                w.isNext = false;
+                            } else if (index === completedCount) {
+                                // Siguiente a completar
+                                w.completed = false;
+                                w.isNext = true;
+                            } else {
+                                // Futuro
+                                w.completed = false;
+                                w.isNext = false;
+                            }
+                        });
+                    });
+
+                    setWorkoutsByDate(byDate);
+                } catch (error) {
+                    console.error('Error fetching calendar data:', error);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            fetchCalendarData();
+        }, [user])
+    );
 
     // Recalcular marcas cuando cambia el tema o los datos
     useEffect(() => {
         const marks: { [date: string]: any } = {};
 
-        workouts.forEach((w: any) => {
-            const dateKey = new Date(w.date).toISOString().split('T')[0];
+        Object.entries(workoutsByDate).forEach(([dateKey, wList]) => {
+            const allCompleted = wList.every(w => w.completed);
+            const hasNext = wList.some(w => w.isNext);
             marks[dateKey] = {
                 marked: true,
-                dotColor: Colors[activeTheme].primary
+                dotColor: allCompleted ? Colors.success : (hasNext ? Colors.primary : Colors.primary)
             };
         });
 
@@ -78,11 +136,11 @@ export default function CalendarScreen() {
         marks[selectedDate] = {
             ...(marks[selectedDate] || {}),
             selected: true,
-            selectedColor: Colors[activeTheme].primary,
+            selectedColor: Colors.primary,
         };
 
         setMarkedDates(marks);
-    }, [workouts, activeTheme, selectedDate]);
+    }, [workoutsByDate, selectedDate]);
 
     const handleDayPress = (day: any) => {
         setSelectedDate(day.dateString);
@@ -90,9 +148,9 @@ export default function CalendarScreen() {
 
     const handlePressWorkout = (workoutId: string) => {
         if (user?.role === 'coach') {
-            router.push(`/coach/workout/${workoutId}` as any);
+            router.push(`/coach/workout/${workoutId}` as Href);
         } else {
-            router.push(`/athlete/workout/${workoutId}` as any);
+            router.push(`/athlete/workout/${workoutId}` as Href);
         }
     };
 
@@ -100,8 +158,8 @@ export default function CalendarScreen() {
 
     if (loading) {
         return (
-            <View style={[styles.centerContainer, { backgroundColor: Colors[activeTheme].background }]}>
-                <ActivityIndicator size="large" color={Colors[activeTheme].primary} />
+            <View style={[styles.centerContainer, { backgroundColor: Colors.background }]}>
+                <ActivityIndicator size="large" color={Colors.primary} />
             </View>
         );
     }
@@ -113,16 +171,16 @@ export default function CalendarScreen() {
                 markedDates={markedDates}
                 onDayPress={handleDayPress}
                 theme={{
-                    calendarBackground: Colors[activeTheme].surface,
-                    textSectionTitleColor: Colors[activeTheme].text,
-                    dayTextColor: Colors[activeTheme].text,
-                    todayTextColor: Colors[activeTheme].primary,
+                    calendarBackground: Colors.surface,
+                    textSectionTitleColor: Colors.text,
+                    dayTextColor: Colors.text,
+                    todayTextColor: Colors.primary,
                     selectedDayTextColor: '#fff',
-                    monthTextColor: Colors[activeTheme].text,
-                    selectedDayBackgroundColor: Colors[activeTheme].primary,
-                    dotColor: Colors[activeTheme].primary,
-                    arrowColor: Colors[activeTheme].primary,
-                    textDisabledColor: Colors[activeTheme].icon,
+                    monthTextColor: Colors.text,
+                    selectedDayBackgroundColor: Colors.primary,
+                    dotColor: Colors.primary,
+                    arrowColor: Colors.primary,
+                    textDisabledColor: Colors.icon,
                 }}
             />
 
@@ -138,11 +196,27 @@ export default function CalendarScreen() {
                 data={selectedWorkouts}
                 keyExtractor={(item) => item.id}
                 renderItem={({ item }) => (
-                    <TouchableOpacity style={styles.item} onPress={() => handlePressWorkout(item.id)}>
-                        <Text style={styles.itemTitle}>{item.name}</Text>
-                        <Text style={styles.itemDescription}>
-                            {item.planName} • {item.exercisesCount} ejercicios
-                        </Text>
+                    <TouchableOpacity
+                        style={[
+                            styles.item, 
+                            item.completed && { borderLeftColor: Colors.success },
+                            item.isNext && !item.completed && { borderLeftColor: Colors.primary }
+                        ]}
+                        onPress={() => handlePressWorkout(item.id)}
+                    >
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <View style={{ flex: 1, marginRight: 8 }}>
+                                <Text style={styles.itemTitle} numberOfLines={1}>{item.name}</Text>
+                                <Text style={styles.itemDescription} numberOfLines={1}>
+                                    {item.planName}{formatWorkoutTime(item) ? ` • ${formatWorkoutTime(item)}` : ''} • {item.exercisesCount} ejercicios
+                                </Text>
+                            </View>
+                            {item.completed ? (
+                                <Ionicons name="checkmark-circle" size={24} color={Colors.success} />
+                            ) : item.isNext ? (
+                                <Ionicons name="arrow-forward-circle" size={24} color={Colors.primary} />
+                            ) : null}
+                        </View>
                     </TouchableOpacity>
                 )}
                 ListEmptyComponent={
@@ -158,32 +232,32 @@ export default function CalendarScreen() {
     );
 }
 
-const getStyles = (theme: 'light' | 'dark') => StyleSheet.create({
-    container: { flex: 1, backgroundColor: Colors[theme].surface },
+const styles = StyleSheet.create({
+    container: { flex: 1, backgroundColor: Colors.surface },
     centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     listHeader: {
         paddingHorizontal: 16,
         paddingVertical: 10,
-        backgroundColor: Colors[theme].background,
+        backgroundColor: Colors.background,
         borderTopWidth: 1,
-        borderTopColor: Colors[theme].border,
+        borderTopColor: Colors.border,
     },
     listHeaderText: {
         fontSize: 14,
         fontWeight: '600',
-        color: Colors[theme].secondary,
+        color: Colors.secondary,
     },
     item: {
-        backgroundColor: Colors[theme].background,
+        backgroundColor: Colors.background,
         borderRadius: 8,
         padding: 15,
         marginBottom: 10,
         borderLeftWidth: 4,
-        borderLeftColor: Colors[theme].primary,
+        borderLeftColor: Colors.primary,
         elevation: 2,
     },
-    itemTitle: { fontSize: 16, fontWeight: 'bold', color: Colors[theme].text },
-    itemDescription: { fontSize: 13, color: Colors[theme].icon, marginTop: 4 },
+    itemTitle: { fontSize: 16, fontWeight: 'bold', color: Colors.text },
+    itemDescription: { fontSize: 13, color: Colors.icon, marginTop: 4 },
     emptyDate: { alignItems: 'center', paddingTop: 30 },
-    emptyText: { color: Colors[theme].icon, fontSize: 14, fontStyle: 'italic' },
+    emptyText: { color: Colors.icon, fontSize: 14, fontStyle: 'italic' },
 });

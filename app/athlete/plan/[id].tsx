@@ -1,15 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Alert, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, ScrollView } from 'react-native';
+import { useToast } from '../../../src/context/ToastContext';
 import { Colors } from '../../../constants/theme';
 import { Ionicons } from '@expo/vector-icons';
 import api from '../../../src/api/axiosConfig';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useAppTheme } from '../../../src/context/ThemeContext';
-import { parseWorkoutsList } from '../../../src/utils/training';
+import { formatWorkoutTime, parseWorkoutsList } from '../../../src/utils/training';
+import type { Href } from 'expo-router';
 
 export default function AthletePlanScreen() {
-    const { activeTheme } = useAppTheme();
-    const styles = getStyles(activeTheme);
+    const toast = useToast();
     const { id } = useLocalSearchParams();
     const router = useRouter();
     const [plan, setPlan] = useState<any>(null);
@@ -31,22 +31,25 @@ export default function AthletePlanScreen() {
             setWorkouts(parseWorkoutsList(workoutsRes.data));
         } catch (error) {
             console.error('Error fetching plan data:', error);
-            Alert.alert('Error', 'No se pudieron cargar los datos del plan y sesiones.');
+            toast.error('Vaya...', 'No hemos podido cargar el plan y sus sesiones. Inténtalo de nuevo en un momento.');
         } finally {
             setLoading(false);
         }
     };
 
     const renderWorkoutItem = ({ item }: { item: any }) => (
-        <TouchableOpacity testID={`athlete-workout-${item.id || item._id}`} style={styles.workoutCard} onPress={() => router.push(`/athlete/workout/${item.id || item._id}` as any)}>
+        <TouchableOpacity testID={`athlete-workout-${item.id || item._id}`} style={styles.workoutCard} onPress={() => router.push(`/athlete/workout/${item.id || item._id}` as Href)}>
             <View style={styles.workoutIconContainer}>
                 <Ionicons name="barbell" size={24} color="#fff" />
             </View>
             <View style={styles.workoutContent}>
-                <Text style={styles.workoutTitle}>{item.name}</Text>
-                <Text style={styles.workoutSubtitle}>{item.exercises?.length || 0} ejercicios programados</Text>
+                <Text style={styles.workoutTitle} numberOfLines={1}>{item.name}</Text>
+                <Text style={styles.workoutSubtitle}>
+                    {item.date ? `${new Date(item.date).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}${formatWorkoutTime(item) ? ` • ${formatWorkoutTime(item)}` : ''} • ` : ''}
+                    {item.exercises?.length || 0} ejercicios programados
+                </Text>
             </View>
-            <Ionicons name="chevron-forward" size={24} color={Colors[activeTheme].primary} />
+            <Ionicons name="chevron-forward" size={24} color={Colors.primary} />
         </TouchableOpacity>
     );
 
@@ -62,7 +65,7 @@ export default function AthletePlanScreen() {
     if (loading) {
         return (
             <View style={styles.centerContainer}>
-                <ActivityIndicator size="large" color={Colors[activeTheme].primary} />
+                <ActivityIndicator size="large" color={Colors.primary} />
             </View>
         );
     }
@@ -70,16 +73,18 @@ export default function AthletePlanScreen() {
     return (
         <ScrollView style={styles.container}>
             <View style={styles.header}>
-                <View style={{flex: 1}}>
+                <View style={styles.headerTextContainer}>
                     <Text style={styles.title}>{plan?.name || 'Plan de Entrenamiento'}</Text>
                     <Text style={styles.subtitle}>{plan?.description || 'Prepárate para darlo todo'}</Text>
                     {plan?.coach && (
                         <Text style={styles.coach}>Entrenador: {plan.coach.name}</Text>
                     )}
                 </View>
-                <TouchableOpacity testID="plan-chat-btn" onPress={() => router.push({ pathname: '/athlete/plan/chat', params: { planId: id, planName: plan?.name } } as any)} style={{padding: 5}}>
-                    <Ionicons name="chatbubbles-outline" size={24} color={Colors[activeTheme].primary} />
-                </TouchableOpacity>
+                <View style={styles.actionButtons}>
+                    <TouchableOpacity testID="plan-chat-btn" onPress={() => router.push({ pathname: '/athlete/plan/chat', params: { planId: id, planName: plan?.name } } as Href)} style={[styles.actionButton, styles.actionButtonPrimary]}>
+                        <Ionicons name="chatbubbles-outline" size={20} color={Colors.primary} />
+                    </TouchableOpacity>
+                </View>
             </View>
 
             <View style={styles.section}>
@@ -113,31 +118,58 @@ export default function AthletePlanScreen() {
     );
 }
 
-const getStyles = (activeTheme: "light" | "dark") => StyleSheet.create({
-    container: { flex: 1, backgroundColor: Colors[activeTheme].surface },
+const styles = StyleSheet.create({
+    container: { flex: 1, backgroundColor: Colors.surface },
     centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-    header: { padding: 24, backgroundColor: Colors[activeTheme].background, borderBottomWidth: 1, borderColor: Colors[activeTheme].border, flexDirection: 'row', alignItems: 'center' },
-    title: { fontSize: 24, fontWeight: '800', color: Colors[activeTheme].text },
-    subtitle: { fontSize: 14, color: Colors[activeTheme].icon, marginTop: 4 },
-    coach: { fontSize: 12, color: Colors[activeTheme].primary, marginTop: 8, fontStyle: 'italic', fontWeight: 'bold' },
-    section: { padding: 20, backgroundColor: Colors[activeTheme].background, marginBottom: 10 },
-    sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 10, backgroundColor: Colors[activeTheme].surface },
-    sectionTitle: { fontSize: 18, fontWeight: '700', color: Colors[activeTheme].text },
+    header: { 
+        padding: 24, 
+        backgroundColor: Colors.background, 
+        borderBottomWidth: 0,
+        shadowColor: Colors.border,
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
+        elevation: 2,
+    },
+    headerTextContainer: {
+        marginBottom: 16,
+    },
+    title: { fontSize: 26, fontWeight: '700', color: Colors.text, letterSpacing: -0.2, lineHeight: 32 },
+    subtitle: { fontSize: 15, color: Colors.icon, marginTop: 6, fontWeight: '400', lineHeight: 20 },
+    coach: { fontSize: 12, color: Colors.link, marginTop: 8, fontStyle: 'italic', fontWeight: 'bold' },
+    actionButtons: { flexDirection: 'row', gap: 10, justifyContent: 'flex-end' },
+    actionButton: {
+        width: 44,
+        height: 44,
+        borderRadius: 12,
+        backgroundColor: Colors.surface,
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: Colors.border,
+    },
+    actionButtonPrimary: {
+        backgroundColor: 'rgba(0,0,0,0.03)',
+        borderColor: Colors.primary,
+    },
+    section: { padding: 20, backgroundColor: Colors.background, marginBottom: 10 },
+    sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 10, backgroundColor: Colors.surface },
+    sectionTitle: { fontSize: 18, fontWeight: '700', color: Colors.text },
     athletesList: { paddingTop: 12 },
     athleteBubble: { alignItems: 'center', marginRight: 16, width: 70 },
     athleteAvatar: {
         width: 50, height: 50,
         borderRadius: 25,
-        backgroundColor: Colors[activeTheme].secondary,
+        backgroundColor: Colors.secondary,
         justifyContent: 'center',
         alignItems: 'center',
         marginBottom: 8,
     },
     athleteAvatarText: { color: '#fff', fontSize: 18, fontWeight: '800' },
-    athleteName: { fontSize: 11, color: Colors[activeTheme].text, textAlign: 'center', fontWeight: '500' },
-    listContent: { padding: 16, backgroundColor: Colors[activeTheme].surface },
+    athleteName: { fontSize: 11, color: Colors.text, textAlign: 'center', fontWeight: '500' },
+    listContent: { padding: 16, backgroundColor: Colors.surface },
     workoutCard: {
-        backgroundColor: Colors[activeTheme].background,
+        backgroundColor: Colors.background,
         borderRadius: 12,
         marginBottom: 16,
         flexDirection: 'row',
@@ -152,13 +184,13 @@ const getStyles = (activeTheme: "light" | "dark") => StyleSheet.create({
     workoutIconContainer: {
         width: 48, height: 48,
         borderRadius: 12,
-        backgroundColor: Colors[activeTheme].secondary,
+        backgroundColor: Colors.secondary,
         justifyContent: 'center',
         alignItems: 'center',
         marginRight: 16,
     },
     workoutContent: { flex: 1 },
-    workoutTitle: { fontSize: 16, fontWeight: '700', color: Colors[activeTheme].text, marginBottom: 4 },
-    workoutSubtitle: { fontSize: 13, color: Colors[activeTheme].icon },
-    emptyText: { textAlign: 'center', marginVertical: 30, color: Colors[activeTheme].icon, fontSize: 15 }
+    workoutTitle: { fontSize: 16, fontWeight: '700', color: Colors.text, marginBottom: 4 },
+    workoutSubtitle: { fontSize: 13, color: Colors.icon },
+    emptyText: { textAlign: 'center', marginVertical: 30, color: Colors.icon, fontSize: 15 }
 });

@@ -2,6 +2,8 @@ import {
   parseWorkoutsList,
   buildExercisePayload,
   getExerciseDisplayFields,
+  formatWorkoutTime,
+  getWorkoutSortValue,
   formatDistance,
   parseDistance,
 } from '../src/utils/training';
@@ -111,4 +113,35 @@ describe('training utils', () => {
     });
   });
 
+  describe('formatWorkoutTime', () => {
+    it('devuelve la hora explícita (time) si está presente', () => {
+      expect(formatWorkoutTime({ time: '18:30' })).toBe('18:30');
+    });
+
+    it('devuelve cadena vacía si la fecha es inválida', () => {
+      expect(formatWorkoutTime({ date: 'no-es-fecha' })).toBe('');
+    });
+
+    it('devuelve cadena vacía a medianoche (sin hora significativa)', () => {
+      const midnight = new Date(2026, 0, 1, 0, 0, 0);
+      expect(formatWorkoutTime({ date: midnight.toISOString() })).toBe('');
+    });
+
+    it('deriva la hora de la fecha cuando no hay time', () => {
+      const d = new Date(2026, 0, 1, 9, 15, 0);
+      expect(formatWorkoutTime({ date: d.toISOString() })).toMatch(/\d{1,2}:\d{2}/);
+    });
+  });
+
+  describe('getWorkoutSortValue', () => {
+    it('devuelve 0 para fechas inválidas', () => {
+      expect(getWorkoutSortValue({ date: 'invalida' })).toBe(0);
+    });
+
+    it('ordena por fecha y hora combinadas', () => {
+      const earlier = getWorkoutSortValue({ date: new Date(2026, 0, 1, 8, 0).toISOString(), time: '08:00' });
+      const later = getWorkoutSortValue({ date: new Date(2026, 0, 1, 18, 0).toISOString(), time: '18:00' });
+      expect(later).toBeGreaterThan(earlier);
+    });
+  });
 });
