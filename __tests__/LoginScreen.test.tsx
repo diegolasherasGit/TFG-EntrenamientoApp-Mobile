@@ -3,7 +3,18 @@ import { render, fireEvent, waitFor, screen } from '@testing-library/react-nativ
 import LoginScreen from '../app/login';
 import { AuthProvider } from '../src/context/AuthContext';
 import api from '../src/api/axiosConfig';
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { Alert } from 'react-native';
+
+// Lleva el formulario al paso "confirmar" del restablecimiento de contraseña
+async function goToResetConfirm() {
+    (api.post as jest.Mock).mockResolvedValueOnce({ data: { message: 'Código enviado' } });
+    fireEvent.press(screen.getByTestId('forgot-password-link'));
+    await waitFor(() => expect(screen.getByText('Recuperar contraseña')).toBeTruthy());
+    fireEvent.changeText(screen.getByTestId('forgot-email-input'), 'user@test.com');
+    fireEvent.press(screen.getByTestId('forgot-password-send'));
+    await waitFor(() => expect(screen.getByTestId('reset-code-input')).toBeTruthy());
+}
 
 // Mock de la API
 jest.mock('../src/api/axiosConfig', () => ({
@@ -52,7 +63,7 @@ describe('LoginScreen', () => {
         );
 
         expect(screen.getByText('ENTRAR')).toBeTruthy();
-        expect(screen.getByPlaceholderText('atleta@bulderland.com')).toBeTruthy();
+        expect(screen.getByPlaceholderText('escalador@bulderland.com')).toBeTruthy();
     });
 
     it('Muestra error si se intenta entrar con campos vacíos', async () => {
@@ -66,7 +77,7 @@ describe('LoginScreen', () => {
         fireEvent.press(loginButton);
 
         await waitFor(() => {
-            expect(screen.getByText('Por favor completa todos los campos para continuar.')).toBeTruthy();
+            expect(screen.getByText('Completa todos los campos para continuar.')).toBeTruthy();
         });
     });
 
@@ -126,7 +137,7 @@ describe('LoginScreen', () => {
             </AuthProvider>
         );
 
-        fireEvent.changeText(screen.getByPlaceholderText('atleta@bulderland.com'), 'test@test.com');
+        fireEvent.changeText(screen.getByPlaceholderText('escalador@bulderland.com'), 'test@test.com');
         fireEvent.changeText(screen.getByPlaceholderText('••••••••'), 'Password123');
 
         const loginButton = screen.getByText('ENTRAR');
@@ -150,13 +161,13 @@ describe('LoginScreen', () => {
         fireEvent.press(screen.getByText('REGISTRARSE'));
 
         fireEvent.changeText(screen.getByPlaceholderText('Ej. Juan Pérez'), 'Juan');
-        fireEvent.changeText(screen.getByPlaceholderText('atleta@bulderland.com'), 'test@test.com');
+        fireEvent.changeText(screen.getByPlaceholderText('escalador@bulderland.com'), 'test@test.com');
         fireEvent.changeText(screen.getByPlaceholderText('••••••••'), '123'); // Contraseña insegura
 
         fireEvent.press(screen.getByText('CREAR CUENTA'));
 
         await waitFor(() => {
-            expect(screen.getByText('La contraseña requiere: mín. 7 caracteres, una mayúscula y un número.')).toBeTruthy();
+            expect(screen.getByText('La contraseña necesita al menos 7 caracteres, una mayúscula y un número.')).toBeTruthy();
         });
     });
 
@@ -171,7 +182,7 @@ describe('LoginScreen', () => {
             </AuthProvider>
         );
 
-        fireEvent.changeText(screen.getByPlaceholderText('atleta@bulderland.com'), 'test@test.com');
+        fireEvent.changeText(screen.getByPlaceholderText('escalador@bulderland.com'), 'test@test.com');
         fireEvent.changeText(screen.getByPlaceholderText('••••••••'), 'WrongPass');
         fireEvent.press(screen.getByText('ENTRAR'));
 
@@ -193,7 +204,7 @@ describe('LoginScreen', () => {
         });
 
         fireEvent.changeText(screen.getByPlaceholderText('Ej. Juan Pérez'), 'Juan');
-        fireEvent.changeText(screen.getByPlaceholderText('atleta@bulderland.com'), 'dup@test.com');
+        fireEvent.changeText(screen.getByPlaceholderText('escalador@bulderland.com'), 'dup@test.com');
         fireEvent.changeText(screen.getByPlaceholderText('••••••••'), 'Password123');
         fireEvent.press(screen.getByText('CREAR CUENTA'));
 
@@ -216,7 +227,7 @@ describe('LoginScreen', () => {
 
         fireEvent.press(screen.getByText('REGISTRARSE'));
         fireEvent.changeText(screen.getByPlaceholderText('Ej. Juan Pérez'), 'Juan');
-        fireEvent.changeText(screen.getByPlaceholderText('atleta@bulderland.com'), 'test@test.com');
+        fireEvent.changeText(screen.getByPlaceholderText('escalador@bulderland.com'), 'test@test.com');
         fireEvent.changeText(screen.getByPlaceholderText('••••••••'), 'Password123');
 
         fireEvent.press(screen.getByText('CREAR CUENTA'));
@@ -241,7 +252,7 @@ describe('LoginScreen', () => {
 
         fireEvent.press(screen.getByText('REGISTRARSE'));
         fireEvent.changeText(screen.getByPlaceholderText('Ej. Juan Pérez'), 'Juan');
-        fireEvent.changeText(screen.getByPlaceholderText('atleta@bulderland.com'), 'test@test.com');
+        fireEvent.changeText(screen.getByPlaceholderText('escalador@bulderland.com'), 'test@test.com');
         fireEvent.changeText(screen.getByPlaceholderText('••••••••'), 'Password123');
         fireEvent.press(screen.getByText('CREAR CUENTA'));
 
@@ -263,5 +274,97 @@ describe('LoginScreen', () => {
                 code: '123456',
             }));
         }, { timeout: 3000 });
+    });
+
+    it('Pide el correo si se intenta recuperar contraseña sin email', async () => {
+        render(<AuthProvider><LoginScreen /></AuthProvider>);
+        fireEvent.press(screen.getByTestId('forgot-password-link'));
+        await waitFor(() => expect(screen.getByText('Recuperar contraseña')).toBeTruthy());
+        fireEvent.press(screen.getByTestId('forgot-password-send'));
+        await waitFor(() => {
+            expect(screen.getByText('Introduce el correo de tu cuenta.')).toBeTruthy();
+        });
+    });
+
+    it('Restablece la contraseña con código válido e inicia sesión', async () => {
+        render(<AuthProvider><LoginScreen /></AuthProvider>);
+        await goToResetConfirm();
+
+        (api.post as jest.Mock).mockResolvedValueOnce({ data: { token: 'tok', user: { name: 'Ana' } } });
+        fireEvent.changeText(screen.getByTestId('reset-code-input'), '123456');
+        fireEvent.changeText(screen.getByTestId('reset-new-password'), 'NewPass1');
+        fireEvent.changeText(screen.getByTestId('reset-confirm-password'), 'NewPass1');
+        fireEvent.press(screen.getByTestId('reset-password-submit'));
+
+        await waitFor(() => {
+            expect(api.post).toHaveBeenCalledWith('/users/reset-password', expect.objectContaining({
+                email: 'user@test.com',
+                code: '123456',
+                password: 'NewPass1',
+            }));
+        });
+    });
+
+    it('Valida que el código de restablecimiento tenga 6 dígitos', async () => {
+        render(<AuthProvider><LoginScreen /></AuthProvider>);
+        await goToResetConfirm();
+        fireEvent.changeText(screen.getByTestId('reset-code-input'), '12');
+        fireEvent.press(screen.getByTestId('reset-password-submit'));
+        await waitFor(() => {
+            expect(screen.getByText('Introduce el código de 6 dígitos del correo.')).toBeTruthy();
+        });
+    });
+
+    it('Valida que las contraseñas de restablecimiento coincidan', async () => {
+        render(<AuthProvider><LoginScreen /></AuthProvider>);
+        await goToResetConfirm();
+        fireEvent.changeText(screen.getByTestId('reset-code-input'), '123456');
+        fireEvent.changeText(screen.getByTestId('reset-new-password'), 'NewPass1');
+        fireEvent.changeText(screen.getByTestId('reset-confirm-password'), 'Otra1234');
+        fireEvent.press(screen.getByTestId('reset-password-submit'));
+        await waitFor(() => {
+            expect(screen.getByText('Las contraseñas no coinciden.')).toBeTruthy();
+        });
+    });
+
+    it('Verifica que el código OTP no sea demasiado corto', async () => {
+        (api.post as jest.Mock).mockResolvedValueOnce({ status: 201, data: { requireVerification: true } });
+        render(<AuthProvider><LoginScreen /></AuthProvider>);
+        fireEvent.press(screen.getByText('REGISTRARSE'));
+        fireEvent.changeText(screen.getByPlaceholderText('Ej. Juan Pérez'), 'Juan');
+        fireEvent.changeText(screen.getByPlaceholderText('escalador@bulderland.com'), 'test@test.com');
+        fireEvent.changeText(screen.getByPlaceholderText('••••••••'), 'Password123');
+        fireEvent.press(screen.getByText('CREAR CUENTA'));
+        await waitFor(() => expect(screen.getByTestId('verification-input')).toBeTruthy());
+
+        fireEvent.changeText(screen.getByTestId('verification-input'), '12');
+        fireEvent.press(screen.getByTestId('verify-button'));
+        await waitFor(() => {
+            expect(screen.getByText('Introduce el código de verificación.')).toBeTruthy();
+        });
+    });
+
+    it('Inicia sesión con Google correctamente', async () => {
+        (GoogleSignin.hasPlayServices as jest.Mock).mockResolvedValue(true);
+        (GoogleSignin.signIn as jest.Mock).mockResolvedValue({ data: { idToken: 'google-token' } });
+        (api.post as jest.Mock).mockResolvedValue({ data: { token: 'tok', user: { name: 'G User' } } });
+
+        render(<AuthProvider><LoginScreen /></AuthProvider>);
+        fireEvent.press(screen.getByTestId('google-signin-button'));
+
+        await waitFor(() => {
+            expect(api.post).toHaveBeenCalledWith('/users/google-login', { idToken: 'google-token' });
+        });
+    });
+
+    it('Maneja el error de Google cuando Play Services no está disponible', async () => {
+        (GoogleSignin.hasPlayServices as jest.Mock).mockRejectedValue({ code: 'PLAY_SERVICES_NOT_AVAILABLE' });
+
+        render(<AuthProvider><LoginScreen /></AuthProvider>);
+        fireEvent.press(screen.getByTestId('google-signin-button'));
+
+        await waitFor(() => {
+            expect(screen.getByText('Tu dispositivo no tiene Google Play Services, así que no podemos usar el acceso con Google.')).toBeTruthy();
+        });
     });
 });
