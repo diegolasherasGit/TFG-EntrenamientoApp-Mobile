@@ -166,10 +166,13 @@ export default function AthletePlanChatScreen() {
                 inverted
                 contentContainerStyle={styles.messagesList}
                 ListEmptyComponent={
-                    // El FlatList "inverted" voltea también su ListEmptyComponent (usa
-                    // scaleY: -1 por debajo); hay que contra-voltearlo para que se vea
-                    // del derecho.
-                    <View style={[styles.emptyContainer, { transform: [{ scaleY: -1 }] }]}>
+                    // OJO: no poner aquí ningún `transform` propio. RN ya contra-voltea
+                    // el ListEmptyComponent de un FlatList "inverted" automáticamente
+                    // (VirtualizedList._renderEmptyComponent le inyecta su propio
+                    // inversionStyle) y usa `scale: -1` en Android / `scaleY: -1` en iOS;
+                    // si le ponemos un transform propio, lo pisa (StyleSheet.compose hace
+                    // que el style2 gane) y se queda solo con el nuestro, mal en Android.
+                    <View style={styles.emptyContainer}>
                         <Ionicons name="chatbubble-ellipses-outline" size={60} color={Colors.border} />
                         <Text style={styles.emptyText}>No hay mensajes aún.{'\n'}¡Sé el primero en escribir!</Text>
                     </View>
@@ -230,7 +233,7 @@ const styles = StyleSheet.create({
     timeText: { fontSize: 10, marginTop: 4, alignSelf: 'flex-end' },
     ownTime: { color: 'rgba(255,255,255,0.7)' },
     otherTime: { color: Colors.icon },
-    emptyContainer: { alignItems: 'center', paddingTop: 60, transform: [{ scaleY: -1 }] },
+    emptyContainer: { alignItems: 'center', paddingTop: 60 },
     emptyText: { textAlign: 'center', color: Colors.icon, fontSize: 15, marginTop: 16 },
     inputBar: {
         flexDirection: 'row', alignItems: 'flex-end', padding: 10,
