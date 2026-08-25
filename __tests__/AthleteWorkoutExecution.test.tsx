@@ -157,4 +157,54 @@ describe('Athlete Workout Execution', () => {
         fireEvent.press(getByTestId('close-timer-modal'));
         expect(queryByTestId('timer-modal')).toBeNull();
     });
+
+    it('Permite modificar un entrenamiento ya finalizado y no muestra el cronómetro', async () => {
+        const mockTemplate = {
+            data: {
+                _id: 'w-123',
+                exercises: [
+                    { name: 'Sentadillas', sets: 5, reps: 5, load: '100kg' }
+                ]
+            }
+        };
+        const existingLog = {
+            _id: 'log-1',
+            workout: 'w-123',
+            completed: true,
+            notes: 'Notas previas',
+            exercises: [
+                { name: 'Sentadillas', trackingType: 'reps', sets: 5, reps: 5, load: '100kg', completed: true, notes: '' }
+            ]
+        };
+
+        (api.get as jest.Mock)
+            .mockResolvedValueOnce(mockTemplate)
+            .mockResolvedValueOnce({ data: { logs: [existingLog] } });
+        (api.put as jest.Mock).mockResolvedValue({ data: { message: 'success' } });
+
+        const { findByText, getByText, getByTestId, queryByTestId } = render(
+            <AuthProvider>
+                <AthleteWorkoutScreen />
+            </AuthProvider>
+        );
+
+        expect(await findByText('Sentadillas')).toBeTruthy();
+
+        // El cronómetro no debe verse en un entreno ya completado
+        expect(queryByTestId('open-timer-btn')).toBeNull();
+
+        // Los campos deben poder editarse (no están bloqueados)
+        fireEvent.changeText(getByTestId('exercise-0-load'), '105kg');
+
+        fireEvent.press(getByText('Guardar Cambios'));
+
+        await waitFor(() => {
+            expect(api.put).toHaveBeenCalledWith('/training/logs/log-1', expect.objectContaining({
+                completed: true,
+                exercises: expect.arrayContaining([
+                    expect.objectContaining({ name: 'Sentadillas', load: '105kg' })
+                ])
+            }));
+        });
+    });
 });

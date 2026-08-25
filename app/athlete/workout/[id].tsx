@@ -137,7 +137,6 @@ export default function AthleteWorkoutScreen() {
     };
 
     const toggleCompleted = (index: number) => {
-        if (existingLog) return;
         const updated = [...exercisesLog];
         updated[index].completed = !updated[index].completed;
         setExercisesLog(updated);
@@ -163,9 +162,15 @@ export default function AthleteWorkoutScreen() {
             return;
         }
 
+        if (existingLog) {
+            // Ya está finalizado: guardar los cambios sin el aviso de "no podrás editarlos".
+            submitLogToApi();
+            return;
+        }
+
         const ok = await confirm({
             title: 'Finalizar entrenamiento',
-            message: '¿Quieres guardar tus resultados y finalizar el entrenamiento? Después no podrás editarlos.',
+            message: '¿Quieres guardar tus resultados y finalizar el entrenamiento?',
             confirmText: 'Finalizar',
             icon: 'checkmark-done-outline',
         });
@@ -193,6 +198,16 @@ export default function AthleteWorkoutScreen() {
                     notes: ex.notes
                 };
             });
+
+            if (existingLog) {
+                await api.put(`/training/logs/${existingLog._id}`, {
+                    completed: true,
+                    notes: generalNotes,
+                    exercises: parsedExercises
+                });
+                toast.success('Guardado', 'Tus cambios se han guardado correctamente.');
+                return;
+            }
 
             const payload = {
                 athleteId: getUserId(user),
@@ -238,7 +253,7 @@ export default function AthleteWorkoutScreen() {
                         </Text>
                     </View>
                 </View>
-                <TouchableOpacity testID={`toggle-exercise-${index}`} onPress={() => toggleCompleted(index)} disabled={!!existingLog}>
+                <TouchableOpacity testID={`toggle-exercise-${index}`} onPress={() => toggleCompleted(index)}>
                     <Ionicons
                         name={item.completed ? "checkmark-circle" : "ellipse-outline"}
                         size={32}
@@ -335,10 +350,9 @@ export default function AthleteWorkoutScreen() {
                         <View style={styles.inputGroup}>
                             <Text style={styles.label}>{distanceUnit === 'movimientos' ? 'Movimientos' : 'Metros'}</Text>
                             <TextInput
-                                style={[styles.inputSmall, existingLog && styles.inputDisabled]}
+                                style={styles.inputSmall}
                                 value={item.distance}
                                 onChangeText={(val) => updateExerciseLog(index, 'distance', val)}
-                                editable={!existingLog}
                                 keyboardType="numeric"
                                 placeholder={distanceUnit === 'movimientos' ? 'Ej. 12' : 'Ej. 50'}
                                 placeholderTextColor={Colors.icon}
@@ -347,10 +361,9 @@ export default function AthleteWorkoutScreen() {
                         <View style={styles.inputGroup}>
                             <Text style={styles.label}>Tiempo</Text>
                             <TextInput
-                                style={[styles.inputSmall, existingLog && styles.inputDisabled]}
+                                style={styles.inputSmall}
                                 value={item.duration}
                                 onChangeText={(val) => updateExerciseLog(index, 'duration', val)}
-                                editable={!existingLog}
                                 placeholder="Ej. 25m"
                                 placeholderTextColor={Colors.icon}
                             />
@@ -362,35 +375,32 @@ export default function AthleteWorkoutScreen() {
                             <Text style={styles.label}>Series</Text>
                             <TextInput
                                 testID={`exercise-${index}-sets`}
-                                style={[styles.inputSmall, existingLog && styles.inputDisabled]}
+                                style={styles.inputSmall}
                                 keyboardType="numeric"
                                 value={item.sets}
                                 onChangeText={(val) => updateExerciseLog(index, 'sets', val)}
-                                editable={!existingLog}
                             />
                         </View>
                         <View style={styles.inputGroup}>
                             <Text style={styles.label}>{item.trackingType === 'time' ? 'Tiempo' : 'Reps'}</Text>
                             <TextInput
                                 testID={`exercise-${index}-reps`}
-                                style={[styles.inputSmall, existingLog && styles.inputDisabled]}
+                                style={styles.inputSmall}
                                 keyboardType={item.trackingType === 'reps' ? 'numeric' : 'default'}
                                 value={item.trackingType === 'time' ? item.duration : item.reps}
                                 onChangeText={(val) => updateExerciseLog(index, item.trackingType === 'time' ? 'duration' : 'reps', val)}
-                                editable={!existingLog}
                             />
                         </View>
                         <View style={[styles.inputGroup, { flex: 2 }]}>
                             <Text style={styles.label}>Carga</Text>
                             <TextInput
                                 testID={`exercise-${index}-load`}
-                                style={[styles.inputSmall, existingLog && styles.inputDisabled]}
+                                style={styles.inputSmall}
                                 value={item.load}
                                 onChangeText={(val) => updateExerciseLog(index, 'load', val)}
                                 maxLength={50}
                                 placeholder="Ej. 80kg"
                                 placeholderTextColor={Colors.icon}
-                                editable={!existingLog}
                             />
                         </View>
                     </>
@@ -402,16 +412,15 @@ export default function AthleteWorkoutScreen() {
                     <Text style={styles.label}>Notas del ejercicio</Text>
                     <TextInput
                         testID={`exercise-${index}-notes`}
-                        style={[styles.inputNote, existingLog && styles.inputDisabled]}
+                        style={styles.inputNote}
                         value={item.notes}
                         onChangeText={(val) => updateExerciseLog(index, 'notes', val)}
                         maxLength={2000}
                         placeholder="Escribe aquí notas adicionales..."
                         placeholderTextColor={Colors.icon}
-                        editable={!existingLog}
                     />
                 </View>
-            ) : !existingLog ? (
+            ) : (
                 <TouchableOpacity
                     testID={`exercise-${index}-add-note`}
                     style={styles.addNoteButton}
@@ -420,7 +429,7 @@ export default function AthleteWorkoutScreen() {
                     <Ionicons name="add-circle-outline" size={18} color={Colors.primary} />
                     <Text style={styles.addNoteText}>Añadir nota</Text>
                 </TouchableOpacity>
-            ) : null}
+            )}
         </View>
         );
     };
@@ -536,17 +545,7 @@ export default function AthleteWorkoutScreen() {
             ))}
 
             <View style={styles.footer}>
-                {existingLog ? (
-                    generalNotes ? (
-                        <View>
-                            <Text style={styles.label}>Notas del entrenamiento</Text>
-                            <View style={styles.readOnlyNotes}>
-                                <Text style={{ color: Colors.text }}>{generalNotes}</Text>
-                            </View>
-                        </View>
-                    ) : null
-                ) : (
-                    <>
+                <>
                         {(showGeneralNotes || generalNotes.length > 0) ? (
                             <>
                                 <Text style={styles.label}>Notas Generales del Entrenamiento</Text>
@@ -575,33 +574,36 @@ export default function AthleteWorkoutScreen() {
                             {submitting ? (
                                 <ActivityIndicator color="#fff" />
                             ) : (
-                                <Text style={styles.submitButtonText}>Finalizar Entrenamiento</Text>
+                                <Text style={styles.submitButtonText}>{existingLog ? 'Guardar Cambios' : 'Finalizar Entrenamiento'}</Text>
                             )}
                         </TouchableOpacity>
                     </>
-                )}
             </View>
         </ScrollView>
 
-        <TouchableOpacity
-            testID="open-timer-btn"
-            style={[styles.timerFab, { bottom: 24 + insets.bottom }]}
-            onPress={() => setTimerModalVisible(true)}
-            activeOpacity={0.85}
-        >
-            <Ionicons name={timer.running ? 'timer' : 'timer-outline'} size={22} color="#fff" />
-            {timer.running ? (
-                <Text style={styles.timerFabText}>
-                    {formatClock(timer.mode === 'stopwatch' ? timer.elapsedSeconds : timer.countdownRemainingSeconds)}
-                </Text>
-            ) : null}
-        </TouchableOpacity>
+        {!existingLog && (
+            <>
+                <TouchableOpacity
+                    testID="open-timer-btn"
+                    style={[styles.timerFab, { bottom: 24 + insets.bottom }]}
+                    onPress={() => setTimerModalVisible(true)}
+                    activeOpacity={0.85}
+                >
+                    <Ionicons name={timer.running ? 'timer' : 'timer-outline'} size={22} color="#fff" />
+                    {timer.running ? (
+                        <Text style={styles.timerFabText}>
+                            {formatClock(timer.mode === 'stopwatch' ? timer.elapsedSeconds : timer.countdownRemainingSeconds)}
+                        </Text>
+                    ) : null}
+                </TouchableOpacity>
 
-        <WorkoutTimerModal
-            visible={timerModalVisible}
-            onClose={() => setTimerModalVisible(false)}
-            timer={timer}
-        />
+                <WorkoutTimerModal
+                    visible={timerModalVisible}
+                    onClose={() => setTimerModalVisible(false)}
+                    timer={timer}
+                />
+            </>
+        )}
         </View>
     );
 }
@@ -677,14 +679,6 @@ const styles = StyleSheet.create({
         fontSize: 15,
         fontWeight: '700',
         color: '#4CAF50',
-    },
-    readOnlyNotes: {
-        backgroundColor: Colors.background,
-        borderWidth: 1,
-        borderColor: Colors.border,
-        borderRadius: 12,
-        padding: 12,
-        marginBottom: 20,
     },
     listContent: { padding: 20 },
     progressCard: {
@@ -860,10 +854,6 @@ const styles = StyleSheet.create({
     inputSmall: { backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, borderRadius: 8, height: 40, paddingHorizontal: 10, color: Colors.text },
     inputNote: { backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, borderRadius: 8, height: 40, paddingHorizontal: 10, color: Colors.text },
 
-    inputDisabled: {
-        backgroundColor: Colors.background,
-        opacity: 0.7,
-    },
     footer: { marginTop: 24, paddingBottom: 40 },
     generalNotes: { backgroundColor: Colors.background, borderWidth: 1, borderColor: Colors.border, borderRadius: 12, minHeight: 80, padding: 12, color: Colors.text, textAlignVertical: 'top', marginBottom: 20 },
 
