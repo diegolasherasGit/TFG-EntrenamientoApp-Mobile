@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Linking, TextInput, RefreshControl } from 'react-native';
+import { View, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Linking, RefreshControl } from 'react-native';
+import { Text, TextInput } from '@/src/components/ScaledText';
 import { useToast } from '../../../src/context/ToastContext';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';

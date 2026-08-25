@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import { Text } from '@/src/components/ScaledText';
 import { Colors } from '../../../constants/theme';
 
 export type BarDatumWithMeta = { label: string; value: number; secondaryLabel?: string };

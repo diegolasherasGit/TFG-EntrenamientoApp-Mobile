@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, FlatList, RefreshControl } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, ActivityIndicator, FlatList, RefreshControl } from 'react-native';
+import { Text } from '@/src/components/ScaledText';
 import { useToast } from '../../src/context/ToastContext';
 import { Colors } from '../../constants/theme';
 import api from '../../src/api/axiosConfig';

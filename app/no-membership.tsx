@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, KeyboardAvoidingView, Platform, AppState } from 'react-native';
+import { TouchableOpacity, StyleSheet, ActivityIndicator, KeyboardAvoidingView, Platform, AppState } from 'react-native';
+import { Text, TextInput } from '@/src/components/ScaledText';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Colors } from '../constants/theme';

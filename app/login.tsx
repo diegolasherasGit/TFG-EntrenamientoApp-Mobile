@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, ActivityIndicator } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, ActivityIndicator } from 'react-native';
+import { Text, TextInput } from '@/src/components/ScaledText';
 import { useToast } from '../src/context/ToastContext';
 import { Colors } from '../constants/theme';
 import api from '../src/api/axiosConfig';
@@ -39,11 +40,11 @@ export default function LoginScreen() {
   const { login } = useAuth();
 
   const scrollViewRef = useRef<ScrollView>(null);
-  const passwordInputRef = useRef<TextInput>(null);
-  const newPasswordInputRef = useRef<TextInput>(null);
-  const confirmPasswordInputRef = useRef<TextInput>(null);
+  const passwordInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const newPasswordInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const confirmPasswordInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
-  const scrollToInput = (inputRef: React.RefObject<TextInput | null>) => {
+  const scrollToInput = (inputRef: React.RefObject<React.ComponentRef<typeof TextInput> | null>) => {
     // Da tiempo a que el teclado empiece a abrirse antes de medir la posición.
     setTimeout(() => {
       if (!inputRef.current || !scrollViewRef.current) return;

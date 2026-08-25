@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, TextInput, RefreshControl, Modal, ScrollView } from 'react-native';
+import { View, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl, Modal, ScrollView } from 'react-native';
+import { Text, TextInput } from '@/src/components/ScaledText';
 import { Colors } from '../../constants/theme';
 import { Ionicons } from '@expo/vector-icons';
 import api from '../../src/api/axiosConfig';

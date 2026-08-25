@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useCallback, useRef, useState } from 'react';
-import { Modal, View, Text, TouchableOpacity, StyleSheet, Pressable, Alert } from 'react-native';
+import { Modal, View, TouchableOpacity, StyleSheet, Pressable, Alert } from 'react-native';
+import { Text } from '@/src/components/ScaledText';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../constants/theme';
 

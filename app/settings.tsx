@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Switch, Modal, TextInput, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, ScrollView, Switch, Modal, ActivityIndicator } from 'react-native';
+import { Text, TextInput } from '@/src/components/ScaledText';
 import { useToast, ToastHost } from '../src/context/ToastContext';
 import { Colors } from '../constants/theme';
 import { Ionicons } from '@expo/vector-icons';

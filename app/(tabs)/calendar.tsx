@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, FlatList } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, ActivityIndicator, FlatList } from 'react-native';
+import { Text } from '@/src/components/ScaledText';
 import { Calendar, LocaleConfig } from 'react-native-calendars';
 import { Colors } from '../../constants/theme';
 import api from '../../src/api/axiosConfig';

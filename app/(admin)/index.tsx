@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { Text } from '@/src/components/ScaledText';
 import { useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Colors } from '../../constants/theme';

@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useRef } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, ScrollView, Modal, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, ScrollView, Modal, KeyboardAvoidingView, Platform } from 'react-native';
+import { Text, TextInput } from '@/src/components/ScaledText';
 import { useToast, ToastHost } from '../../../src/context/ToastContext';
 import { Colors } from '../../../constants/theme';
 import { Ionicons } from '@expo/vector-icons';
