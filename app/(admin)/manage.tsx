@@ -300,6 +300,7 @@ export default function ManageScreen() {
             {tab === 'users' && (
                 <ScrollView
                     horizontal
+                    style={styles.filterScroll}
                     showsHorizontalScrollIndicator={false}
                     contentContainerStyle={styles.filterRow}
                 >
@@ -384,7 +385,8 @@ const styles = StyleSheet.create({
     tabTextActive: { color: '#fff' },
     searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 12, backgroundColor: Colors.surface, borderRadius: 12, borderWidth: 1, borderColor: Colors.border, height: 44 },
     searchInput: { flex: 1, fontSize: 15, color: Colors.text },
-    filterRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 4 },
+    filterScroll: { flexGrow: 0, flexShrink: 0 },
+    filterRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingHorizontal: 16, paddingBottom: 4 },
     filterChip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border },
     filterChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
     filterChipText: { fontSize: 13, fontWeight: '600', color: Colors.icon },
