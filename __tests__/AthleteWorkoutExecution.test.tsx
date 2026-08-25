@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, fireEvent, waitFor } from '@testing-library/react-native';
+import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 import AthleteWorkoutScreen from '../app/athlete/workout/[id]';
 import api from '../src/api/axiosConfig';
 import { AuthProvider } from '../src/context/AuthContext';
@@ -50,18 +50,23 @@ describe('Athlete Workout Execution', () => {
             }
         };
 
-        (api.get as jest.Mock).mockResolvedValue(mockTemplate);
+        (api.get as jest.Mock)
+            .mockResolvedValueOnce(mockTemplate)
+            .mockResolvedValueOnce({ data: { logs: [] } });
 
-        const { getByText, getByDisplayValue } = render(
+        const { findByText, getByDisplayValue } = render(
             <AuthProvider>
                 <AthleteWorkoutScreen />
             </AuthProvider>
         );
 
-        await waitFor(() => {
-            expect(getByText('Press Banca')).toBeTruthy();
-            expect(getByText('Aperturas')).toBeTruthy();
+        await act(async () => {
+            // Wait for all promises to resolve
+            await new Promise(resolve => setTimeout(resolve, 0));
         });
+
+        expect(await findByText('Press Banca')).toBeTruthy();
+        expect(await findByText('Aperturas')).toBeTruthy();
 
         // Verify values were initialized correctly in inputs
         expect(getByDisplayValue('4')).toBeTruthy(); // sets for press banca
@@ -78,30 +83,32 @@ describe('Athlete Workout Execution', () => {
             }
         };
 
-        (api.get as jest.Mock).mockResolvedValue(mockTemplate);
+        (api.get as jest.Mock)
+            .mockResolvedValueOnce(mockTemplate)
+            .mockResolvedValueOnce({ data: { logs: [] } });
         (api.post as jest.Mock).mockResolvedValue({ data: { message: 'success' } });
 
-        const spyAlert = jest.spyOn(Alert, 'alert');
-
-        const { getByText, getByPlaceholderText } = render(
+        const { findByText, getByPlaceholderText, getByTestId, getByText } = render(
             <AuthProvider>
                 <AthleteWorkoutScreen />
             </AuthProvider>
         );
 
-        await waitFor(() => {
-            expect(getByText('Sentadillas')).toBeTruthy();
-        });
+        expect(await findByText('Sentadillas')).toBeTruthy();
 
-        // Rellenar notas de entrenamiento
+        // Marcar ejercicio como completado (requerido para finalizar)
+        fireEvent.press(getByTestId('toggle-exercise-0'));
+
+        // Rellenar notas de entrenamiento (campo opcional: se despliega con su botón)
+        fireEvent.press(getByTestId('add-general-notes'));
         fireEvent.changeText(getByPlaceholderText('¿Cómo te sentiste de energía hoy?'), 'Me sentí fuerte');
 
-        // Finalizar el entreno
+        // Finalizar el entreno: aparece el diálogo de confirmación (fallback con
+        // Alert nativo al no haber ConfirmProvider); el mock pulsa "Finalizar"
+        const spyAlert = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons: any) => {
+            buttons?.find((b: any) => b.text === 'Finalizar')?.onPress?.();
+        });
         fireEvent.press(getByText('Finalizar Entrenamiento'));
-
-        // Confirmar alert
-        const buttons = spyAlert.mock.calls[0][2] as any;
-        if (buttons && buttons[1]) buttons[1].onPress();
 
         await waitFor(() => {
             expect(api.post).toHaveBeenCalledWith('/training/logs', expect.objectContaining({
@@ -119,7 +126,35 @@ describe('Athlete Workout Execution', () => {
                 ])
             }));
         });
+    });
 
-        spyAlert.mockRestore();
+    it('Abre y cierra el panel de temporizador desde el botón flotante', async () => {
+        const mockTemplate = {
+            data: {
+                _id: 'w-123',
+                exercises: [
+                    { name: 'Dominadas', sets: 4, reps: 8, load: '10kg' }
+                ]
+            }
+        };
+
+        (api.get as jest.Mock)
+            .mockResolvedValueOnce(mockTemplate)
+            .mockResolvedValueOnce({ data: { logs: [] } });
+
+        const { findByText, getByTestId, queryByTestId } = render(
+            <AuthProvider>
+                <AthleteWorkoutScreen />
+            </AuthProvider>
+        );
+
+        expect(await findByText('Dominadas')).toBeTruthy();
+
+        expect(queryByTestId('timer-modal')).toBeNull();
+        fireEvent.press(getByTestId('open-timer-btn'));
+        expect(getByTestId('timer-modal')).toBeTruthy();
+
+        fireEvent.press(getByTestId('close-timer-modal'));
+        expect(queryByTestId('timer-modal')).toBeNull();
     });
 });
