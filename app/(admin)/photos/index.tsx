@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Image, RefreshControl } from 'react-native';
 import { Text, TextInput } from '@/src/components/ScaledText';
 import { useToast } from '../../../src/context/ToastContext';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../../constants/theme';
@@ -39,9 +39,11 @@ export default function ExercisePhotosList() {
         (!query || p.title.toLowerCase().includes(query))
     );
 
-    useEffect(() => {
-        fetchPhotos();
-    }, []);
+    useFocusEffect(
+        useCallback(() => {
+            fetchPhotos();
+        }, [])
+    );
 
     const fetchPhotos = async () => {
         try {

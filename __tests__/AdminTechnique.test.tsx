@@ -13,6 +13,7 @@ jest.mock('../src/api/axiosConfig', () => ({
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
     useRouter: () => ({ push: mockPush, back: jest.fn() }),
+    useFocusEffect: (cb: any) => require('react').useEffect(cb, [cb]),
 }));
 
 jest.spyOn(Alert, 'alert').mockImplementation((title, msg, buttons) => {

@@ -19,6 +19,7 @@ const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
     useRouter: () => ({ push: mockPush, back: mockBack }),
     useLocalSearchParams: () => ({}),
+    useFocusEffect: (cb: any) => require('react').useEffect(cb, [cb]),
     // Stack.Screen se usa para fijar el título de la cabecera; en tests no renderiza nada
     Stack: { Screen: () => null },
 }));
