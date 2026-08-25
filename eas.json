@@ -9,10 +9,22 @@
       "distribution": "internal"
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_PUBLIC_API_URL": "https://crono.unizar.es:3443/api",
+        "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID": "210761919531-9vpmofnpaeubp85tgccjog8qbvr724hk.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "210761919531-dbpdaffglj4d2uttjft4dkefloegfatp.apps.googleusercontent.com"
+      }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true",
+        "EXPO_PUBLIC_API_URL": "https://crono.unizar.es:3443/api",
+        "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID": "210761919531-9vpmofnpaeubp85tgccjog8qbvr724hk.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "210761919531-dbpdaffglj4d2uttjft4dkefloegfatp.apps.googleusercontent.com"
+      }
     }
   },
   "submit": {
