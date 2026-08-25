@@ -50,7 +50,8 @@
           "cameraPermission": "Permite que Bulderland use la cámara para hacerte una foto de perfil."
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      "@sentry/react-native"
     ],
     "experiments": {
       "typedRoutes": true,

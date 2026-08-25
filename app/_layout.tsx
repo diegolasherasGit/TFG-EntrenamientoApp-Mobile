@@ -2,12 +2,23 @@ import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import * as Sentry from '@sentry/react-native';
 import { AuthProvider, useAuth } from '../src/context/AuthContext';
 import 'react-native-reanimated';
 import { ConfirmProvider } from '../src/context/ConfirmContext';
 import { ToastProvider } from '../src/context/ToastContext';
 import { usePushNotifications } from '../src/hooks/usePushNotifications';
 import UnauthorizedHandler from '../src/components/UnauthorizedHandler';
+
+// Monitorización de errores. Solo se activa si hay DSN configurado (EXPO_PUBLIC_SENTRY_DSN),
+// de modo que en desarrollo y en los tests Sentry permanece inactivo.
+const sentryDsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
+if (sentryDsn) {
+  Sentry.init({
+    dsn: sentryDsn,
+    environment: __DEV__ ? 'development' : 'production',
+  });
+}
 
 // Desactivar DevLoadingView en desarrollo
 if (__DEV__) {
@@ -76,10 +87,14 @@ function RootLayoutContent() {
   );
 }
 
-export default function RootLayout() {
+function RootLayout() {
   return (
     <AuthProvider>
       <RootLayoutContent />
     </AuthProvider>
   );
 }
+
+// Sentry.wrap envuelve la app para capturar errores de render y trazas de navegación.
+// Es un no-op si Sentry no se inicializó (sin DSN).
+export default Sentry.wrap(RootLayout);
