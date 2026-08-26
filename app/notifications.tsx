@@ -37,7 +37,7 @@ export default function NotificationsScreen() {
     >
       <View style={[styles.iconContainer, { backgroundColor: themeColors.border }]}>
         <Ionicons
-          name={item.type === 'plan_assigned' ? 'clipboard' : 'notifications'} 
+          name={item.type === 'plan_assigned' ? 'clipboard' : item.type === 'new_message' ? 'chatbubble-ellipses' : 'notifications'}
           size={24} 
           color={themeColors.primary} 
         />
