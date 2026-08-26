@@ -118,7 +118,6 @@ export default function NoMembershipScreen() {
             Ya hemos recibido tu solicitud de abono. Un administrador de Bulderland la revisará
             y activará tu acceso. Entrarás automáticamente en cuanto esté activo.
           </Text>
-          <ActivityIndicator size="small" color={c.primary} />
         </>
       ) : (
         <>
