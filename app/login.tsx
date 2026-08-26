@@ -228,7 +228,7 @@ export default function LoginScreen() {
       bottomOffset={20}
     >
         <View style={styles.headerContainer}>
-          <Text style={styles.brandTitle}>BULDER<Text style={{ fontWeight: '400' }}>LAND</Text></Text>
+          <Text style={styles.brandTitle} numberOfLines={1} adjustsFontSizeToFit>BULDER<Text style={{ fontWeight: '400' }}>LAND</Text></Text>
           <Text testID="login-subtitle" style={styles.subtitle}>Plataforma de Entrenamiento</Text>
         </View>
 

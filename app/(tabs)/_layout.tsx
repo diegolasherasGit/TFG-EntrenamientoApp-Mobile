@@ -16,6 +16,12 @@ export default function TabLayout() {
       screenOptions={{
         tabBarActiveTintColor: Colors.primary,
         tabBarInactiveTintColor: Colors.icon,
+        // La etiqueta de cada pestaña no pasa por ScaledText (la pinta
+        // internamente @react-navigation/bottom-tabs), así que sin esto
+        // escala con el fontScale bruto del sistema y con 5 pestañas no le
+        // cabe el texto: se trunca con "...". El icono deja claro de qué
+        // pestaña se trata aunque la etiqueta no crezca.
+        tabBarAllowFontScaling: false,
         tabBarStyle: {
           backgroundColor: Colors.background,
           borderTopColor: Colors.border,

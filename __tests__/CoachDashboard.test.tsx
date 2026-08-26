@@ -9,6 +9,12 @@ import { Alert } from 'react-native';
 
 jest.mock('expo-router', () => ({
     useRouter: jest.fn(),
+    // La pantalla usa useFocusEffect para (re)cargar datos al enfocar. Replicamos
+    // el comportamiento real ejecutando el callback vía useEffect.
+    useFocusEffect: (cb: () => void | (() => void)) => {
+        const React = require('react');
+        React.useEffect(cb, [cb]);
+    }
 }));
 
 jest.mock('@expo/vector-icons', () => ({

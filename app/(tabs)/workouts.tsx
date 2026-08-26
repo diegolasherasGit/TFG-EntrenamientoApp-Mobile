@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl, Modal, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { Text, TextInput } from '@/src/components/ScaledText';
 import { useToast, ToastHost } from '../../src/context/ToastContext';
@@ -7,7 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import api from '../../src/api/axiosConfig';
 import { useAuth } from '../../src/context/AuthContext';
 import { getUserId } from '../../src/types/user';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { useConfirm } from '../../src/context/ConfirmContext';
 import { Calendar } from 'react-native-calendars';
 import type { Href } from 'expo-router';
@@ -35,9 +35,14 @@ function CoachWorkoutsScreen() {
   const [endDate, setEndDate] = useState('');
   const [activeDatePicker, setActiveDatePicker] = useState<'start' | 'end' | null>(null);
 
-  useEffect(() => {
-    fetchCoachPlans();
-  }, []);
+  // Recarga al enfocar la pantalla, no solo al montar: así, al volver de
+  // archivar un plan desde su detalle, deja de aparecer en la lista sin
+  // tener que hacer pull-to-refresh a mano.
+  useFocusEffect(
+    useCallback(() => {
+      if (getUserId(user)) fetchCoachPlans();
+    }, [user])
+  );
 
   const fetchCoachPlans = async () => {
     try {
@@ -344,9 +349,14 @@ function AthleteWorkoutsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [enrolling, setEnrolling] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (getUserId(user)) fetchData();
-  }, [user]);
+  // Recarga al enfocar, no solo al montar: si el coach archiva un plan en el
+  // que el atleta está inscrito, deja de aparecer en "Mis Planes" sin
+  // necesidad de pull-to-refresh a mano.
+  useFocusEffect(
+    useCallback(() => {
+      if (getUserId(user)) fetchData();
+    }, [user])
+  );
 
   const fetchData = async () => {
     try {

@@ -29,7 +29,13 @@ jest.mock('../src/api/axiosConfig', () => ({
 jest.mock('expo-router', () => ({
     useRouter: () => ({
         push: jest.fn(),
-    })
+    }),
+    // La pantalla usa useFocusEffect para (re)cargar datos al enfocar. Replicamos
+    // el comportamiento real ejecutando el callback vía useEffect.
+    useFocusEffect: (cb: () => void | (() => void)) => {
+        const React = require('react');
+        React.useEffect(cb, [cb]);
+    }
 }));
 
 describe('Athlete Workouts Exploration Screen', () => {
