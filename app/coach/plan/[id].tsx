@@ -18,6 +18,7 @@ export default function CoachPlanWorkoutsScreen() {
     const toast = useToast();
     const [plan, setPlan] = useState<any>(null);
     const [workouts, setWorkouts] = useState<any[]>([]);
+    const [completedAthleteIds, setCompletedAthleteIds] = useState<string[]>([]);
     const [loading, setLoading] = useState(true);
     const [isCreating, setIsCreating] = useState(false);
     const [editModalVisible, setEditModalVisible] = useState(false);
@@ -57,9 +58,10 @@ export default function CoachPlanWorkoutsScreen() {
     const fetchData = async (showSpinner = true) => {
         try {
             if (showSpinner) setLoading(true);
-            const [planRes, workoutsRes] = await Promise.all([
+            const [planRes, workoutsRes, progressRes] = await Promise.all([
                 api.get(`/training/plans/${id}`),
-                api.get(`/training/workouts/plan/${id}`)
+                api.get(`/training/workouts/plan/${id}`),
+                api.get(`/training/plans/${id}/athletes-progress`).catch(() => ({ data: { completedAthleteIds: [] } }))
             ]);
             const p = planRes.data.plan;
             setPlan(p);
@@ -68,6 +70,7 @@ export default function CoachPlanWorkoutsScreen() {
             if(p.startDate) setEditStartDate(p.startDate.substring(0, 10));
             if(p.endDate) setEditEndDate(p.endDate.substring(0, 10));
             setWorkouts(parseWorkoutsList(workoutsRes.data));
+            setCompletedAthleteIds(progressRes.data?.completedAthleteIds || []);
         } catch (error) {
             console.error('Error fetching plan data:', error);
             toast.error('Vaya...', 'No hemos podido cargar el plan y sus sesiones. Inténtalo de nuevo en un momento.');
@@ -333,18 +336,26 @@ export default function CoachPlanWorkoutsScreen() {
         </TouchableOpacity>
     );
 
-    const renderAthleteItem = ({ item }: { item: any }) => (
-        <TouchableOpacity
-            style={styles.athleteBubble}
-            testID={`view-athlete-logs-${item._id || item.id}`}
-            onPress={() => router.push({ pathname: '/coach/athlete/[id]', params: { id: item._id || item.id, name: item.name } } as Href)}
-        >
-            <View style={styles.athleteAvatar}>
-                <Text style={styles.athleteAvatarText}>{item.name ? item.name.charAt(0).toUpperCase() : 'A'}</Text>
-            </View>
-            <Text style={styles.athleteName} numberOfLines={1}>{item.name}</Text>
-        </TouchableOpacity>
-    );
+    const renderAthleteItem = ({ item }: { item: any }) => {
+        const hasCompleted = completedAthleteIds.includes(item._id || item.id);
+        return (
+            <TouchableOpacity
+                style={styles.athleteBubble}
+                testID={`view-athlete-logs-${item._id || item.id}`}
+                onPress={() => router.push({ pathname: '/coach/athlete/[id]', params: { id: item._id || item.id, name: item.name } } as Href)}
+            >
+                <View style={styles.athleteAvatar}>
+                    <Text style={styles.athleteAvatarText}>{item.name ? item.name.charAt(0).toUpperCase() : 'A'}</Text>
+                    {hasCompleted && (
+                        <View testID={`athlete-completed-badge-${item._id || item.id}`} style={styles.athleteCompletedBadge}>
+                            <Ionicons name="checkmark" size={10} color="#fff" />
+                        </View>
+                    )}
+                </View>
+                <Text style={styles.athleteName} numberOfLines={1}>{item.name}</Text>
+            </TouchableOpacity>
+        );
+    };
 
     if (loading) {
         return (
@@ -873,8 +884,23 @@ const styles = StyleSheet.create({
         shadowOpacity: 0.3,
         shadowRadius: 6,
         elevation: 4,
+        position: 'relative',
     },
     athleteAvatarText: { color: Colors.secondary, fontSize: 20, fontWeight: '800' },
+    // Insignia de "ya tiene al menos un entreno completado en este plan"
+    athleteCompletedBadge: {
+        position: 'absolute',
+        bottom: -2,
+        right: -2,
+        width: 18,
+        height: 18,
+        borderRadius: 9,
+        backgroundColor: Colors.success,
+        borderWidth: 2,
+        borderColor: Colors.background,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
     athleteName: { fontSize: 12, color: Colors.text, textAlign: 'center', fontWeight: '500' },
     listContent: { padding: 16, backgroundColor: Colors.background },
     workoutCard: {

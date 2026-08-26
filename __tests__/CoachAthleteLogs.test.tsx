@@ -41,7 +41,7 @@ describe('CoachAthleteLogsScreen', () => {
         const { getByText, getByTestId } = render(<CoachAthleteLogsScreen />);
 
         await waitFor(() => {
-            expect(api.get).toHaveBeenCalledWith('/training/logs/athlete/ath1');
+            expect(api.get).toHaveBeenCalledWith('/training/logs/athlete/ath1?limit=200');
             expect(getByTestId('athlete-logs-title')).toBeTruthy();
             expect(getByText('Día 3 - Potencia')).toBeTruthy();
             expect(getByText('Dominadas Lastradas')).toBeTruthy();

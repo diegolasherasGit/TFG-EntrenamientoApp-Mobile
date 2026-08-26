@@ -26,7 +26,10 @@ export default function CoachAthleteLogsScreen() {
                 try {
                     setLoading(true);
                     setError('');
-                    const res = await api.get(`/training/logs/athlete/${id}`);
+                    // El backend pagina de 10 en 10 por defecto; esta pantalla no tiene
+                    // "cargar más", así que pedimos de golpe todo lo razonable para el
+                    // volumen real de un rocódromo pequeño.
+                    const res = await api.get(`/training/logs/athlete/${id}?limit=200`);
                     if (active) setLogs(res.data?.logs ?? []);
                 } catch {
                     if (active) setError('No hemos podido cargar los registros de este escalador/a.');

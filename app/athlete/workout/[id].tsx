@@ -70,7 +70,7 @@ export default function AthleteWorkoutScreen() {
             const userId = getUserId(user);
             if (userId) {
                 try {
-                    const logsRes = await api.get(`/training/logs/athlete/${userId}`);
+                    const logsRes = await api.get(`/training/logs/athlete/${userId}?limit=200`);
                     const match = logsRes.data.logs?.find((l: any) => {
                         const logWorkoutId = typeof l.workout === 'object' ? l.workout._id : l.workout;
                         return logWorkoutId === id && l.completed;

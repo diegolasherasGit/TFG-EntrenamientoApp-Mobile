@@ -79,6 +79,43 @@ describe('CoachPlanWorkoutsScreen', () => {
         });
     });
 
+    it('Marca con una insignia al escalador que ya tiene un entreno completado en el plan', async () => {
+        const mockPlan = {
+            _id: 'plan123',
+            name: 'Plan Elite',
+            description: 'Altísimo rendimiento',
+            athletes: [
+                { _id: 'ath1', name: 'Atleta Uno' },
+                { _id: 'ath2', name: 'Atleta Dos' }
+            ]
+        };
+
+        (api.get as jest.Mock).mockImplementation((url) => {
+            if (url.includes('/athletes-progress')) {
+                return Promise.resolve({ data: { completedAthleteIds: ['ath1'] } });
+            }
+            if (url.includes('/training/plans/')) {
+                return Promise.resolve({ data: { plan: mockPlan } });
+            }
+            if (url.includes('/training/workouts/plan/')) {
+                return Promise.resolve({ data: { workouts: [], total: 0, count: 0 } });
+            }
+        });
+
+        const { getByText, getByTestId, queryByTestId } = render(
+            <AuthProvider>
+                <CoachPlanWorkoutsScreen />
+            </AuthProvider>
+        );
+
+        await waitFor(() => {
+            expect(getByText('Atleta Uno')).toBeTruthy();
+        });
+
+        expect(getByTestId('athlete-completed-badge-ath1')).toBeTruthy();
+        expect(queryByTestId('athlete-completed-badge-ath2')).toBeNull();
+    });
+
     it('Crea una nueva sesión con nombre personalizado', async () => {
         const mockPlan = { _id: 'plan123', name: 'Plan Elite', athletes: [] };
 

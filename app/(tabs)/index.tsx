@@ -258,7 +258,7 @@ function AthleteDashboard() {
             const [statsRes, calendarRes, logsRes] = await Promise.all([
               api.get(`/training/stats/user/${userId}`).catch(() => ({ data: null })),
               api.get(`/training/workouts/calendar/my-calendar?userId=${userId}&role=${user?.role}`).catch(() => ({ data: [] })),
-              api.get(`/training/logs/athlete/${userId}`).catch(() => ({ data: { logs: [] } }))
+              api.get(`/training/logs/athlete/${userId}?limit=200`).catch(() => ({ data: { logs: [] } }))
             ]);
 
             const allLogs = logsRes.data?.logs || [];

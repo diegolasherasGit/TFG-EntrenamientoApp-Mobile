@@ -53,7 +53,7 @@ export default function CalendarScreen() {
 
                     const [calendarRes, logsRes] = await Promise.all([
                         api.get(`/training/workouts/calendar/my-calendar?userId=${userId}&role=${user.role}`),
-                        user.role === 'athlete' ? api.get(`/training/logs/athlete/${userId}`).catch(() => ({ data: { logs: [] } })) : Promise.resolve({ data: { logs: [] } })
+                        user.role === 'athlete' ? api.get(`/training/logs/athlete/${userId}?limit=200`).catch(() => ({ data: { logs: [] } })) : Promise.resolve({ data: { logs: [] } })
                     ]);
 
                     setWorkouts(calendarRes.data);
