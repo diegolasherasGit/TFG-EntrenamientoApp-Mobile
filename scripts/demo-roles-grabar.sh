@@ -39,7 +39,7 @@ declare -A BIENVENIDA=([admin]="Panel de Administrador"
                        [entrenador]=".*Hola, Hugo.*"
                        [atleta]=".*Hola, Roc.*")
 
-# El teclado normal y sin corrector ortográfico. El de voz (el de demo3) es
+# El teclado normal y sin corrector ortográfico. El de voz es
 # más fiable para Maestro, pero en vídeo enseña un panel con un micrófono y
 # «Try saying something»; y el corrector subraya en rojo cada palabra en
 # español. Maestro ya cierra el teclado con Enter donde tapa un botón.
