@@ -5,27 +5,41 @@ on:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+  workflow_dispatch:
+
+# Un push nuevo a la misma rama cancela la ejecución anterior.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  mobile-test:
-    name: Mobile CI
+  test:
+    name: Lint, tipos y tests
     runs-on: ubuntu-latest
-    
+    timeout-minutes: 20
+
     steps:
-    - uses: actions/checkout@v4
-    
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: '20'
-        
-    - name: Install pnpm
-      uses: pnpm/action-setup@v3
-      with:
-        version: 9
-        
-    - name: Install dependencies
-      run: pnpm install
-      
-    - name: Run Tests
-      run: pnpm run test --passWithNoTests
+      - uses: actions/checkout@v4
+
+      - name: Instalar pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm run lint
+
+      - name: Comprobación de tipos
+        run: pnpm exec tsc --noEmit
+
+      - name: Tests
+        run: pnpm run test --ci --maxWorkers=2
