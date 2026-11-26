@@ -78,7 +78,7 @@ de plataforma con datos no triviales). Además de los anclajes:
 ```
 
 > Hay además un `config.yaml` en la **raíz** del proyecto móvil (idéntico en variables);
-> es el que cargan los scripts npm con `--config config.yaml`.
+> es el que cargan los scripts de pnpm con `--config config.yaml`.
 
 ### Flujos
 
@@ -116,7 +116,7 @@ que los flujos no dependen del texto del botón:
     id: "confirm-dialog-confirm"
 ```
 
-## Comandos npm
+## Comandos pnpm
 
 ```bash
 pnpm run maestro:e2e     # re-seed (docker) + suite completa
