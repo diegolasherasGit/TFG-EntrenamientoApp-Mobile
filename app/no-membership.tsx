@@ -124,7 +124,7 @@ export default function NoMembershipScreen() {
           <Text style={[styles.title, { color: c.text }]}>Sin abono activo</Text>
           <Text style={[styles.body, { color: c.icon }]}>
             Para acceder a tus entrenamientos necesitas un abono activo en Bulderland.
-            Si ya lo has contratado en recepción, introduce tu DNI y un administrador
+            Si ya lo has contratado, introduce tu DNI y un administrador
             verificará tu abono.
           </Text>
 

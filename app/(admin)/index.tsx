@@ -37,7 +37,7 @@ export default function AdminDashboard() {
                 <TouchableOpacity style={styles.card} onPress={() => router.push('/(admin)/manage' as Href)}>
                     <Ionicons name="people-circle" size={40} color={Colors.primary} />
                     <Text style={styles.cardTitle}>Gestionar Usuarios</Text>
-                    <Text style={styles.cardDesc}>Busca y borra escaladores/as, entrenadores y entrenamientos</Text>
+                    <Text style={styles.cardDesc}>Busca escaladores/as y entrenadores, gestiona sus abonos y entrenamientos</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity style={styles.card} onPress={() => router.push('/(admin)/photos' as Href)}>
