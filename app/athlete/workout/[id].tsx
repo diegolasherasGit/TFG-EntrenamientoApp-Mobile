@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, StyleSheet, TouchableOpacity, ActivityIndicator, ScrollView, Platform, Linking, Image } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, ActivityIndicator, Platform, Linking, Image } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Text, TextInput } from '@/src/components/ScaledText';
 import { useToast } from '../../../src/context/ToastContext';
 import { Colors } from '../../../constants/theme';
@@ -464,9 +465,15 @@ export default function AthleteWorkoutScreen() {
 
     return (
         <View style={styles.container}>
-        <ScrollView
+        {/* Con edge-to-edge, el resize de Android ya no desplaza el contenido:
+            sin esto el teclado tapa las notas y la carga que se están escribiendo. */}
+        <KeyboardAwareScrollView
             style={styles.scroll}
-            contentContainerStyle={styles.listContent}
+            bottomOffset={20}
+            // Con el cronómetro en pantalla el contenido necesita hueco extra al
+            // final: si no, el FAB tapa el botón de finalizar y la carga del
+            // último ejercicio, que quedan debajo sin poder apartarse.
+            contentContainerStyle={[styles.listContent, !existingLog && { paddingBottom: 60 + insets.bottom }]}
             keyboardShouldPersistTaps="handled"
         >
             <View style={styles.header}>
@@ -579,7 +586,7 @@ export default function AthleteWorkoutScreen() {
                         </TouchableOpacity>
                     </>
             </View>
-        </ScrollView>
+        </KeyboardAwareScrollView>
 
         {!existingLog && (
             <>

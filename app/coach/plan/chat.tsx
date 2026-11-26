@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { View, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Image } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { View, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Image, Platform } from 'react-native';
+import { KeyboardAvoidingView, useKeyboardState } from 'react-native-keyboard-controller';
 import { Text, TextInput } from '@/src/components/ScaledText';
 import { useToast } from '../../../src/context/ToastContext';
 import { Colors } from '../../../constants/theme';
@@ -22,6 +22,15 @@ export default function PlanChatScreen() {
     const toast = useToast();
     const confirm = useConfirm();
     const insets = useSafeAreaInsets();
+    // Hasta Android 15 el sistema encogia la ventana al abrirse el teclado y la barra
+    // subia sola. Android 16 (API 36) ya no lo hace: el hueco lo abre el
+    // KeyboardAvoidingView, y lo abre descontando el inset inferior (con el teclado
+    // delante, la barra de navegacion queda detras de el). Ese inset hay que
+    // devolverlo o la barra se queda cortada justo esos pixeles.
+    // Va como margen y no como padding del contenedor: el estilo animado del
+    // KeyboardAvoidingView pisa cualquier paddingBottom que le pongamos.
+    const keyboardVisible = useKeyboardState((state) => state.isVisible);
+    const necesitaInset = Platform.OS === 'android' && Number(Platform.Version) >= 36;
 
     const [messages, setMessages] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
@@ -200,7 +209,7 @@ export default function PlanChatScreen() {
                 }
             />
 
-            <View style={[styles.inputBar, { paddingBottom: insets.bottom + 8 }]}>
+            <View style={[styles.inputBar, { paddingBottom: insets.bottom + 8, marginBottom: keyboardVisible && necesitaInset ? insets.bottom : 0 }]}>
                 <TextInput
                     testID="chat-input"
                     style={styles.textInput}
