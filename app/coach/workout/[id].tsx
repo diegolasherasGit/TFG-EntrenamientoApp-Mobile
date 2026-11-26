@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import api from '../../../src/api/axiosConfig';
 import { useLocalSearchParams } from 'expo-router';
 import { useConfirm } from '../../../src/context/ConfirmContext';
+import { EXERCISE_TYPE_OPTIONS, EXERCISE_TYPE_LABELS, EXERCISE_TYPE_FILTERS } from '../../../constants/exerciseTypes';
 import { buildExercisePayload, getExerciseDisplayFields, normalizeExercisesForSave, formatDistance, parseDistance, ExerciseTrackingType, DistanceUnit } from '../../../src/utils/training';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -24,6 +25,7 @@ export default function CoachWorkoutScreen() {
     // Form states
     const [name, setName] = useState('');
     const [trackingType, setTrackingType] = useState<ExerciseTrackingType>('reps');
+    const [exerciseType, setExerciseType] = useState<string | null>(null);
     const [sets, setSets] = useState('');
     const [reps, setReps] = useState('');
     const [duration, setDuration] = useState('');
@@ -42,6 +44,19 @@ export default function CoachWorkoutScreen() {
     const [photos, setPhotos] = useState<any[]>([]);
     const [videoPickerVisible, setVideoPickerVisible] = useState(false);
     const [photoPickerVisible, setPhotoPickerVisible] = useState(false);
+    // Filtro de los desplegables de material. Al abrirlos se preselecciona la
+    // categoría del ejercicio que se está editando, que es la que casi siempre
+    // busca el entrenador; "Todos" queda a un toque para el resto de casos.
+    const [videoFilter, setVideoFilter] = useState('all');
+    const [photoFilter, setPhotoFilter] = useState('all');
+
+    const abrirSelector = (abrir: (v: boolean) => void, filtrar: (c: string) => void) => {
+        filtrar(exerciseType ?? 'all');
+        abrir(true);
+    };
+
+    const videosVisibles = videos.filter((v: any) => videoFilter === 'all' || v.exerciseType === videoFilter);
+    const fotosVisibles = photos.filter((p: any) => photoFilter === 'all' || p.exerciseType === photoFilter);
     const selectedVideo = videos.find(v => v._id === techniqueVideoId);
     const selectedPhoto = photos.find(p => p._id === exercisePhotoId);
 
@@ -105,7 +120,7 @@ export default function CoachWorkoutScreen() {
         }
 
         const exerciseData = buildExercisePayload({
-            name, trackingType, sets, reps, duration, distance: formatDistance(distance, distanceUnit), intensityType, intensityValue, restTime, load, notes, techniqueVideoId, exercisePhotoId
+            name, trackingType, exerciseType, sets, reps, duration, distance: formatDistance(distance, distanceUnit), intensityType, intensityValue, restTime, load, notes, techniqueVideoId, exercisePhotoId
         });
 
         let updatedExercises = [...(workout.exercises || [])];
@@ -122,6 +137,7 @@ export default function CoachWorkoutScreen() {
         const ex = getExerciseDisplayFields(workout.exercises[index]);
         setName(ex.name);
         setTrackingType((ex.trackingType as ExerciseTrackingType) || 'reps');
+        setExerciseType(ex.exerciseType || null);
         setSets(ex.sets ? ex.sets.toString() : '');
         setReps(ex.reps ? ex.reps.toString() : '');
         setDuration(ex.duration || '');
@@ -171,6 +187,7 @@ export default function CoachWorkoutScreen() {
     const resetForm = () => {
         setName('');
         setTrackingType('reps');
+        setExerciseType(null);
         setSets('');
         setReps('');
         setDuration('');
@@ -195,6 +212,11 @@ export default function CoachWorkoutScreen() {
             </View>
             <View style={styles.exerciseContent}>
                 <Text style={styles.exerciseName} numberOfLines={2}>{ex.name}</Text>
+                {ex.exerciseType ? (
+                    <View style={styles.categoryBadge}>
+                        <Text style={styles.categoryBadgeText}>{EXERCISE_TYPE_LABELS[ex.exerciseType] || ex.exerciseType}</Text>
+                    </View>
+                ) : null}
                 <View style={styles.exerciseStats}>
                     {ex.trackingType === 'reps' && (
                         <>
@@ -377,6 +399,20 @@ export default function CoachWorkoutScreen() {
                                 </TouchableOpacity>
                             </View>
 
+                            <Text style={styles.categoryLabel}>Categoría (opcional)</Text>
+                            <View style={styles.categoryRow}>
+                                {EXERCISE_TYPE_OPTIONS.map(([value, label]) => (
+                                    <TouchableOpacity
+                                        key={label}
+                                        testID={`exercise-category-${value ?? 'none'}`}
+                                        style={[styles.categoryChip, exerciseType === value && styles.categoryChipActive]}
+                                        onPress={() => setExerciseType(value)}
+                                    >
+                                        <Text style={[styles.categoryChipText, exerciseType === value && styles.categoryChipTextActive]}>{label}</Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+
                             {trackingType === 'reps' && (
                                 <>
                                     <View style={styles.row}>
@@ -511,7 +547,7 @@ export default function CoachWorkoutScreen() {
                                 <TouchableOpacity
                                     testID="exercise-video-picker-btn"
                                     style={styles.inputWithIcon}
-                                    onPress={() => setVideoPickerVisible(true)}
+                                    onPress={() => abrirSelector(setVideoPickerVisible, setVideoFilter)}
                                     activeOpacity={0.7}
                                 >
                                     <Ionicons name="videocam-outline" size={20} color={Colors.icon} style={styles.inputIcon} />
@@ -530,7 +566,7 @@ export default function CoachWorkoutScreen() {
                                 <TouchableOpacity
                                     testID="exercise-photo-picker-btn"
                                     style={styles.inputWithIcon}
-                                    onPress={() => setPhotoPickerVisible(true)}
+                                    onPress={() => abrirSelector(setPhotoPickerVisible, setPhotoFilter)}
                                     activeOpacity={0.7}
                                 >
                                     <Ionicons name="image-outline" size={20} color={Colors.icon} style={styles.inputIcon} />
@@ -566,7 +602,19 @@ export default function CoachWorkoutScreen() {
                     >
                         <View style={styles.pickerCard} onStartShouldSetResponder={() => true}>
                             <Text style={styles.pickerTitle}>Vídeo de técnica</Text>
-                            <ScrollView style={{ maxHeight: 380 }}>
+                            <View style={styles.pickerFilterRow}>
+                                {EXERCISE_TYPE_FILTERS.map(([value, label]) => (
+                                    <TouchableOpacity
+                                        key={value}
+                                        testID={`video-filter-${value}`}
+                                        style={[styles.categoryChip, videoFilter === value && styles.categoryChipActive]}
+                                        onPress={() => setVideoFilter(value)}
+                                    >
+                                        <Text style={[styles.categoryChipText, videoFilter === value && styles.categoryChipTextActive]}>{label}</Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+                            <ScrollView style={{ maxHeight: 300 }}>
                                 <TouchableOpacity
                                     testID="video-option-none"
                                     style={styles.pickerOption}
@@ -576,7 +624,7 @@ export default function CoachWorkoutScreen() {
                                     <Text style={styles.pickerOptionText}>Sin vídeo</Text>
                                     {!techniqueVideoId && <Ionicons name="checkmark" size={20} color={Colors.primary} />}
                                 </TouchableOpacity>
-                                {videos.map((video) => (
+                                {videosVisibles.map((video: any) => (
                                     <TouchableOpacity
                                         key={video._id}
                                         testID={`video-option-${video._id}`}
@@ -585,9 +633,19 @@ export default function CoachWorkoutScreen() {
                                     >
                                         <Ionicons name="play-circle-outline" size={22} color={Colors.primary} />
                                         <Text style={styles.pickerOptionText} numberOfLines={1}>{video.title}</Text>
+                                        {video.exerciseType ? (
+                                            <Text style={styles.pickerOptionType}>{EXERCISE_TYPE_LABELS[video.exerciseType]}</Text>
+                                        ) : null}
                                         {techniqueVideoId === video._id && <Ionicons name="checkmark" size={20} color={Colors.primary} />}
                                     </TouchableOpacity>
                                 ))}
+                                {videosVisibles.length === 0 && (
+                                    <Text testID="video-picker-empty" style={styles.pickerEmptyText}>
+                                        {videoFilter === 'all'
+                                            ? 'No hay vídeos en la videoteca.'
+                                            : 'No hay vídeos en esta categoría.'}
+                                    </Text>
+                                )}
                             </ScrollView>
                         </View>
                     </TouchableOpacity>
@@ -607,7 +665,19 @@ export default function CoachWorkoutScreen() {
                     >
                         <View style={styles.pickerCard} onStartShouldSetResponder={() => true}>
                             <Text style={styles.pickerTitle}>Foto del ejercicio</Text>
-                            <ScrollView style={{ maxHeight: 380 }}>
+                            <View style={styles.pickerFilterRow}>
+                                {EXERCISE_TYPE_FILTERS.map(([value, label]) => (
+                                    <TouchableOpacity
+                                        key={value}
+                                        testID={`photo-filter-${value}`}
+                                        style={[styles.categoryChip, photoFilter === value && styles.categoryChipActive]}
+                                        onPress={() => setPhotoFilter(value)}
+                                    >
+                                        <Text style={[styles.categoryChipText, photoFilter === value && styles.categoryChipTextActive]}>{label}</Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+                            <ScrollView style={{ maxHeight: 300 }}>
                                 <TouchableOpacity
                                     testID="photo-option-none"
                                     style={styles.pickerOption}
@@ -617,7 +687,7 @@ export default function CoachWorkoutScreen() {
                                     <Text style={styles.pickerOptionText}>Sin foto</Text>
                                     {!exercisePhotoId && <Ionicons name="checkmark" size={20} color={Colors.primary} />}
                                 </TouchableOpacity>
-                                {photos.map((photo) => (
+                                {fotosVisibles.map((photo: any) => (
                                     <TouchableOpacity
                                         key={photo._id}
                                         testID={`photo-option-${photo._id}`}
@@ -626,9 +696,19 @@ export default function CoachWorkoutScreen() {
                                     >
                                         <Image source={{ uri: photo.imageUrl }} style={styles.pickerThumbnail} resizeMode="cover" />
                                         <Text style={styles.pickerOptionText} numberOfLines={1}>{photo.title}</Text>
+                                        {photo.exerciseType ? (
+                                            <Text style={styles.pickerOptionType}>{EXERCISE_TYPE_LABELS[photo.exerciseType]}</Text>
+                                        ) : null}
                                         {exercisePhotoId === photo._id && <Ionicons name="checkmark" size={20} color={Colors.primary} />}
                                     </TouchableOpacity>
                                 ))}
+                                {fotosVisibles.length === 0 && (
+                                    <Text testID="photo-picker-empty" style={styles.pickerEmptyText}>
+                                        {photoFilter === 'all'
+                                            ? 'No hay fotos en la biblioteca.'
+                                            : 'No hay fotos en esta categoría.'}
+                                    </Text>
+                                )}
                             </ScrollView>
                         </View>
                     </TouchableOpacity>
@@ -776,4 +856,15 @@ const styles = StyleSheet.create({
     pickerOption: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14, borderBottomWidth: 1, borderColor: Colors.border },
     pickerOptionText: { flex: 1, fontSize: 15, color: Colors.text, fontWeight: '500' },
     pickerThumbnail: { width: 44, height: 44, borderRadius: 8, backgroundColor: Colors.border },
+    categoryLabel: { fontSize: 13, fontWeight: '600', color: Colors.icon, marginBottom: 8 },
+    categoryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
+    categoryChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border },
+    categoryChipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+    categoryChipText: { fontSize: 13, fontWeight: '600', color: Colors.icon },
+    categoryChipTextActive: { color: '#fff' },
+    categoryBadge: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, backgroundColor: 'rgba(0, 132, 201, 0.12)', marginBottom: 4 },
+    pickerFilterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
+    pickerOptionType: { fontSize: 11, fontWeight: '700', color: Colors.link, marginRight: 8 },
+    pickerEmptyText: { textAlign: 'center', color: Colors.icon, fontSize: 14, paddingVertical: 24 },
+    categoryBadgeText: { fontSize: 11, fontWeight: '700', color: Colors.link },
 });

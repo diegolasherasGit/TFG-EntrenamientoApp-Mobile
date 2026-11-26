@@ -39,6 +39,8 @@ export function parseDistance(raw: string): { value: string; unit: DistanceUnit 
 export type ExerciseFormInput = {
   name: string;
   trackingType: ExerciseTrackingType;
+  /** Categoría del ejercicio (ver constants/exerciseTypes.ts). */
+  exerciseType?: string | null;
   sets?: string;
   reps?: string;
   duration?: string;
@@ -78,7 +80,7 @@ export function buildExercisePayload(input: ExerciseFormInput) {
 
   return {
     name: input.name.trim(),
-    type: 'strength' as const,
+    type: input.exerciseType || 'strength',
     parameters,
     notes: input.notes || '',
     techniqueVideo: input.techniqueVideoId || null,
@@ -92,6 +94,7 @@ export function getExerciseDisplayFields(exercise: any) {
   return {
     name: exercise?.name ?? '',
     trackingType: params.trackingType || 'reps',
+    exerciseType: exercise?.type ?? null,
     sets: exercise?.sets ?? params.sets ?? 0,
     reps: exercise?.reps ?? params.reps ?? 0,
     duration: params.duration || '',

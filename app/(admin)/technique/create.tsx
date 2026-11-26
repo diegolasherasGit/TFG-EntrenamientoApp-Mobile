@@ -4,6 +4,7 @@ import { Text, TextInput } from '@/src/components/ScaledText';
 import { useToast } from '../../../src/context/ToastContext';
 import { useRouter, useLocalSearchParams, Stack } from 'expo-router';
 import { Colors } from '../../../constants/theme';
+import { EXERCISE_TYPE_OPTIONS } from '../../../constants/exerciseTypes';
 import { Ionicons } from '@expo/vector-icons';
 import api from '../../../src/api/axiosConfig';
 
@@ -111,7 +112,7 @@ export default function CreateTechniqueVideo() {
 
                     <Text style={styles.label}>Tipo de ejercicio (opcional)</Text>
                     <View style={styles.typeRow}>
-                        {([[null, 'Sin categoría'], ['strength', 'Fuerza'], ['endurance', 'Resistencia'], ['climbing', 'Escalada'], ['other', 'Otro']] as [string | null, string][]).map(([value, label]) => (
+                        {EXERCISE_TYPE_OPTIONS.map(([value, label]) => (
                             <TouchableOpacity
                                 key={label}
                                 style={[styles.typeChip, exerciseType === value && styles.typeChipActive]}

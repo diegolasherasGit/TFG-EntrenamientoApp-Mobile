@@ -279,4 +279,37 @@ describe('CoachWorkoutScreen', () => {
         expect(queryByTestId('edit-workout-btn')).toBeNull();
         expect(queryByTestId('duplicate-workout-btn')).toBeNull();
     });
+
+    it('Avisa cuando la categoría filtrada no tiene material en los selectores', async () => {
+        const mockWorkout = { _id: 'workout123', name: 'Sesión Fuerza', exercises: [] };
+
+        (api.get as jest.Mock)
+            .mockResolvedValueOnce({ data: mockWorkout })
+            .mockResolvedValueOnce({ data: { data: { videos: [{ _id: 'v1', title: 'Dominadas', exerciseType: 'strength' }] } } })
+            .mockResolvedValueOnce({ data: { data: { photos: [] } } });
+
+        const { getByText, getByTestId, queryByTestId } = render(
+            <AuthProvider>
+                <CoachWorkoutScreen />
+            </AuthProvider>
+        );
+
+        await waitFor(() => expect(getByText('Sesión Fuerza')).toBeTruthy());
+
+        // Selector de vídeos: con "Todos" se ve la videoteca; al filtrar por una
+        // categoría sin material aparece el aviso en lugar de una lista vacía.
+        fireEvent.press(getByTestId('add-exercise-fab'));
+        fireEvent.press(getByTestId('exercise-video-picker-btn'));
+        expect(queryByTestId('video-picker-empty')).toBeNull();
+
+        fireEvent.press(getByTestId('video-filter-climbing'));
+        expect(getByTestId('video-picker-empty')).toBeTruthy();
+        expect(getByText('No hay vídeos en esta categoría.')).toBeTruthy();
+
+        // Cerramos el selector de vídeos y abrimos el de fotos: con la biblioteca
+        // vacía el aviso habla de la biblioteca, no del filtro.
+        fireEvent.press(getByTestId('video-option-none'));
+        fireEvent.press(getByTestId('exercise-photo-picker-btn'));
+        expect(getByText('No hay fotos en la biblioteca.')).toBeTruthy();
+    });
 });

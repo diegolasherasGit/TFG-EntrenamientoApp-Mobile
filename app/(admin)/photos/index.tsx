@@ -6,6 +6,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../../constants/theme';
+import { EXERCISE_TYPE_LABELS, EXERCISE_TYPE_FILTERS } from '../../../constants/exerciseTypes';
 import { useConfirm } from '../../../src/context/ConfirmContext';
 import api from '../../../src/api/axiosConfig';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,13 +18,6 @@ interface ExercisePhoto {
     description: string;
     exerciseType?: string | null;
 }
-
-const TYPE_LABELS: Record<string, string> = {
-    strength: 'Fuerza',
-    endurance: 'Resistencia',
-    climbing: 'Escalada',
-    other: 'Otro',
-};
 
 export default function ExercisePhotosList() {
     const router = useRouter();
@@ -96,7 +90,7 @@ export default function ExercisePhotosList() {
                     {item.description ? <Text style={styles.cardDesc}>{item.description}</Text> : null}
                     {item.exerciseType ? (
                         <View style={styles.typeBadge}>
-                            <Text style={styles.typeBadgeText}>{TYPE_LABELS[item.exerciseType] || item.exerciseType}</Text>
+                            <Text style={styles.typeBadgeText}>{EXERCISE_TYPE_LABELS[item.exerciseType] || item.exerciseType}</Text>
                         </View>
                     ) : null}
                 </View>
@@ -125,7 +119,7 @@ export default function ExercisePhotosList() {
                 ) : null}
             </View>
             <View style={styles.filterRow}>
-                {([['all', 'Todos'], ['strength', 'Fuerza'], ['endurance', 'Resistencia'], ['climbing', 'Escalada'], ['other', 'Otro']] as [string, string][]).map(([value, label]) => (
+                {EXERCISE_TYPE_FILTERS.map(([value, label]) => (
                     <TouchableOpacity
                         key={value}
                         style={[styles.filterChip, typeFilter === value && styles.filterChipActive]}

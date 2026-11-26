@@ -6,6 +6,7 @@ import {
   getWorkoutSortValue,
   formatDistance,
   parseDistance,
+  normalizeExercisesForSave,
 } from '../src/utils/training';
 
 describe('training utils', () => {
@@ -142,6 +143,123 @@ describe('training utils', () => {
       const earlier = getWorkoutSortValue({ date: new Date(2026, 0, 1, 8, 0).toISOString(), time: '08:00' });
       const later = getWorkoutSortValue({ date: new Date(2026, 0, 1, 18, 0).toISOString(), time: '18:00' });
       expect(later).toBeGreaterThan(earlier);
+    });
+  });
+
+  describe('buildExercisePayload: tipos de seguimiento distintos de reps', () => {
+    it('guarda un ejercicio por tiempo', () => {
+      const payload = buildExercisePayload({
+        name: 'Plancha',
+        trackingType: 'time',
+        sets: '4',
+        duration: '45s',
+        intensityType: 'RPE',
+        intensityValue: '7',
+        restTime: '60s',
+      });
+      expect(payload.parameters).toEqual({
+        trackingType: 'time', sets: 4, duration: '45s',
+        intensityType: 'RPE', intensityValue: '7', restTime: '60s',
+      });
+    });
+
+    it('guarda un ejercicio por distancia, sin series ni intensidad', () => {
+      const payload = buildExercisePayload({
+        name: 'Carrera',
+        trackingType: 'distance',
+        distance: '5 km',
+        duration: '25min',
+        restTime: '',
+      });
+      expect(payload.parameters).toEqual({
+        trackingType: 'distance', distance: '5 km', duration: '25min', restTime: '',
+      });
+      expect(payload.parameters.sets).toBeUndefined();
+    });
+
+    it('rellena series y repeticiones a cero si el tipo es reps y los campos van vacíos', () => {
+      const payload = buildExercisePayload({
+        name: '  Sentadilla  ', trackingType: 'reps', sets: '', reps: '',
+      } as any);
+      expect(payload.name).toBe('Sentadilla');
+      expect(payload.parameters.sets).toBe(0);
+      expect(payload.parameters.reps).toBe(0);
+      expect(payload.parameters.intensityType).toBe('');
+      expect(payload.parameters.restTime).toBe('');
+    });
+
+    it('sin trackingType marca reps, pero no rellena sus campos', () => {
+      // parameters.trackingType usa el valor por defecto, mientras que los tres
+      // bloques comparan input.trackingType, que aquí sigue siendo undefined.
+      const payload = buildExercisePayload({ name: 'Sentadilla' } as any);
+      expect(payload.parameters.trackingType).toBe('reps');
+      expect(payload.parameters.sets).toBeUndefined();
+      expect(payload.parameters.reps).toBeUndefined();
+    });
+
+    it('usa load como intensidad si no se indica intensityValue', () => {
+      const payload = buildExercisePayload({
+        name: 'Press', trackingType: 'reps', sets: '3', reps: '8', load: '60 kg',
+      } as any);
+      expect(payload.parameters.intensityValue).toBe('60 kg');
+    });
+  });
+
+  describe('getExerciseDisplayFields sin parameters', () => {
+    it('cae a los valores por defecto si el ejercicio no trae parameters', () => {
+      const display = getExerciseDisplayFields({ name: 'Suelto' });
+      expect(display.name).toBe('Suelto');
+      expect(display.trackingType).toBe('reps');
+      expect(display.sets).toBe(0);
+      expect(display.reps).toBe(0);
+    });
+
+    it('tolera un ejercicio indefinido', () => {
+      expect(getExerciseDisplayFields(undefined).name).toBe('');
+    });
+  });
+
+  describe('normalizeExercisesForSave', () => {
+    it('reduce el vídeo y la foto poblados a su identificador', () => {
+      const [ex] = normalizeExercisesForSave([
+        { name: 'Dominadas', techniqueVideo: { _id: 'v1', title: 'Técnica' }, exercisePhoto: { _id: 'f1' } },
+      ]);
+      expect(ex.techniqueVideo).toBe('v1');
+      expect(ex.exercisePhoto).toBe('f1');
+    });
+
+    it('conserva el identificador si ya viene plano y pone null si falta', () => {
+      const [conId, sinNada] = normalizeExercisesForSave([
+        { techniqueVideo: 'v2', exercisePhoto: 'f2' },
+        { name: 'Sin material' },
+      ]);
+      expect(conId.techniqueVideo).toBe('v2');
+      expect(conId.exercisePhoto).toBe('f2');
+      expect(sinNada.techniqueVideo).toBeNull();
+      expect(sinNada.exercisePhoto).toBeNull();
+    });
+
+    it('devuelve un array vacío si no hay ejercicios', () => {
+      expect(normalizeExercisesForSave(undefined as any)).toEqual([]);
+    });
+  });
+
+  describe('categoría del ejercicio', () => {
+    it('guarda la categoría elegida en el campo type', () => {
+      const payload = buildExercisePayload({
+        name: 'Movilidad de hombro', trackingType: 'time', duration: '5min', exerciseType: 'mobility',
+      } as any);
+      expect(payload.type).toBe('mobility');
+    });
+
+    it('mantiene fuerza como valor por defecto si no se elige categoría', () => {
+      const payload = buildExercisePayload({ name: 'Dominadas', trackingType: 'reps', sets: '3', reps: '8' } as any);
+      expect(payload.type).toBe('strength');
+    });
+
+    it('devuelve la categoría al leer el ejercicio guardado', () => {
+      expect(getExerciseDisplayFields({ name: 'Plancha', type: 'stretching' }).exerciseType).toBe('stretching');
+      expect(getExerciseDisplayFields({ name: 'Suelto' }).exerciseType).toBeNull();
     });
   });
 });
