@@ -1,0 +1,222 @@
+appId: com.diego.tfgbulderland
+env:
+  PLAN_NUEVO: Fuerza de Agarre - Bloque
+  SESION_NUEVA: Semana 1 - Suspensiones
+  VIDEO_ADMIN: Suspensiones en regleta - tecnica
+  FOTO_ADMIN: Postura en dominada
+---
+# ============================================================================
+#  VÍDEO 2 · ENTRENADOR — se graba. Empieza ya dentro, en su panel, con la
+#  cuenta de Hugo que el administrador acaba de crear en el vídeo 1.
+#
+#  Crea el plan, le programa una sesión con su ejercicio —con el vídeo de
+#  técnica que acaba de publicar el administrador— y deja un mensaje en el chat
+#  del plan, que la escaladora leerá en el vídeo 3. No asigna a nadie: la
+#  inscripción es de autoservicio.
+#
+#  Cierra enseñando lo que ha registrado un escalador y sus estadísticas. Las
+#  dos cosas necesitan datos que el plan nuevo aún no tiene, así que antes de
+#  este vídeo demo-roles-grabar.sh le da a Hugo otro plan con escaladores y
+#  sesiones de esta semana (pnpm run seed:demo-entrenador en el backend).
+# ============================================================================
+
+# El primer y el último día del mes en curso: siempre están en la cuadrícula
+# visible y el rango contiene la sesión de hoy.
+- evalScript: ${output.diaInicio = (function(){var d=new Date();var p=function(n){return n<10?'0'+n:''+n;};return 'undefined.day_'+d.getFullYear()+'-'+p(d.getMonth()+1)+'-01';})()}
+- evalScript: ${output.diaFin = (function(){var d=new Date();var u=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();var p=function(n){return n<10?'0'+n:''+n;};return 'undefined.day_'+d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(u);})()}
+
+# --- Plan nuevo: nombre, descripción y vigencia ---
+- tapOn: "Planes"
+- tapOn:
+    id: "fab-create-plan"
+- tapOn:
+    id: "coach-plan-name-input"
+- inputText: ${PLAN_NUEVO}
+- tapOn:
+    id: "coach-plan-desc-input"
+- inputText: "Cuatro semanas de fuerza de agarre y potencia en bloque."
+- tapOn:
+    id: "coach-plan-start-calendar-btn"
+- scrollUntilVisible:
+    element:
+      id: ${output.diaInicio}
+    direction: DOWN
+    visibilityPercentage: 10
+    timeout: 10000
+- tapOn:
+    id: ${output.diaInicio}
+- tapOn:
+    id: "coach-plan-end-calendar-btn"
+- scrollUntilVisible:
+    element:
+      id: ${output.diaFin}
+    direction: DOWN
+    visibilityPercentage: 10
+    timeout: 10000
+- tapOn:
+    id: ${output.diaFin}
+- tapOn:
+    id: "save-plan-btn"
+- extendedWaitUntil:
+    visible: ${PLAN_NUEVO}
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1200
+    optional: true
+
+# --- Una sesión dentro del plan ---
+- tapOn: ${PLAN_NUEVO}
+- tapOn:
+    id: "create-workout-btn"
+- tapOn:
+    id: "create-workout-name-input"
+- inputText: ${SESION_NUEVA}
+- tapOn:
+    id: "create-workout-duration-input"
+# el campo trae 60 por defecto: sin borrar quedaría "6075"
+- eraseText: 10
+- inputText: "75"
+- tapOn:
+    id: "confirm-create-workout-btn"
+- extendedWaitUntil:
+    visible: ${SESION_NUEVA}
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1200
+    optional: true
+
+# --- El ejercicio, con el vídeo del administrador y una foto de la fototeca ---
+- tapOn: ${SESION_NUEVA}
+- tapOn:
+    id: "add-exercise-fab"
+- tapOn:
+    id: "exercise-name-input"
+- inputText: "Suspensiones en regleta"
+- tapOn:
+    id: "exercise-sets-input"
+- inputText: "4"
+- tapOn:
+    id: "exercise-reps-input"
+- inputText: "8"
+- scrollUntilVisible:
+    element:
+      id: "exercise-video-picker-btn"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "exercise-video-picker-btn"
+- tapOn: ${VIDEO_ADMIN}
+- scrollUntilVisible:
+    element:
+      id: "exercise-photo-picker-btn"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "exercise-photo-picker-btn"
+- tapOn: ${FOTO_ADMIN}
+- waitForAnimationToEnd
+# el botón queda bajo el pliegue: hay que traerlo a la vista
+- scrollUntilVisible:
+    element:
+      id: "save-exercise-btn"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "save-exercise-btn"
+- extendedWaitUntil:
+    visible: "Suspensiones en regleta"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+
+# --- Un mensaje en el chat del plan, para la escaladora ---
+- repeat:
+    times: 3
+    while:
+      notVisible:
+        id: "plan-chat-btn"
+    commands:
+      - back
+- tapOn:
+    id: "plan-chat-btn"
+- tapOn:
+    id: "chat-input"
+- inputText: "Bienvenida al plan. Empieza por las suspensiones, sin bloquear codos."
+- tapOn:
+    id: "chat-send-btn"
+- extendedWaitUntil:
+    visible: ".*sin bloquear codos.*"
+    timeout: 25000
+# el teclado sigue abierto tras enviar y tapa media conversación: «atrás» lo
+# cierra sin salir del chat
+- back
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2500
+    optional: true
+
+# --- Lo que ha registrado un escalador ---
+# El plan nuevo aún no tiene a nadie, así que el registro se ve en el otro plan
+# de Hugo, el que prepara seed.demo-entrenador.
+# chat y plan son rutas apiladas sin barra de pestañas: atrás hasta recuperarla
+- repeat:
+    times: 3
+    while:
+      notVisible: "tab-workouts"
+    commands:
+      - back
+- tapOn: "tab-workouts"
+- tapOn: "Continuidad en Bloque"
+- extendedWaitUntil:
+    visible: "Escaladores/as Inscritos"
+    timeout: 25000
+- waitForAnimationToEnd
+- tapOn: "Javier Soler"
+- extendedWaitUntil:
+    visible: ".*Registros de Javier.*"
+    timeout: 25000
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 5000
+    optional: true
+
+# --- Y sus estadísticas ---
+- repeat:
+    times: 3
+    while:
+      notVisible: "tab-stats"
+    commands:
+      - back
+- tapOn: "tab-stats"
+- extendedWaitUntil:
+    visible: "Actividad del equipo"
+    timeout: 30000
+- waitForAnimationToEnd
+# pausas largas: el panel se explica parando el vídeo en cada vista
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 5000
+    optional: true
+# el panel ocupa unas tres pantallas: dos pasadas a mano, con una pausa en cada
+# una, en vez de scrollUntilVisible, que se detiene donde asoma el elemento
+- swipe:
+    start: "50%, 80%"
+    end: "50%, 30%"
+    duration: 1000
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 4000
+    optional: true
+- swipe:
+    start: "50%, 80%"
+    end: "50%, 30%"
+    duration: 1000
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 5000
+    optional: true

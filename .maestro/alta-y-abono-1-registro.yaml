@@ -1,0 +1,52 @@
+appId: com.diego.tfgbulderland
+env:
+  NUEVO_NOMBRE: Sergio Escalador
+  NUEVO_EMAIL: sergio.demo@bulderland.com
+  NUEVO_PASSWORD: Bulder2026
+---
+# ===== Alta de un escalador y activación del abono (parte 1 de 2) =====
+# El escalador se registra él mismo. El registro exige verificar el correo con un
+# código de seis dígitos, así que el flujo se detiene en esa pantalla: el código se
+# lee del servidor y se pasa a la parte 2.
+#
+# Pensado para grabarse en vídeo (adb screenrecord).
+
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+
+- extendedWaitUntil:
+    visible:
+      id: "login-screen"
+    timeout: 25000
+- waitForAnimationToEnd
+
+# --- 1. Crear la cuenta desde la propia aplicación ---
+- tapOn: "REGISTRARSE"
+
+- extendedWaitUntil:
+    visible: "Nombre completo"
+    timeout: 8000
+- waitForAnimationToEnd
+
+- tapOn: "Ej. Juan Pérez"
+- inputText: ${NUEVO_NOMBRE}
+
+- tapOn:
+    id: "email-input"
+- inputText: ${NUEVO_EMAIL}
+
+- tapOn:
+    id: "password-input"
+- inputText: ${NUEVO_PASSWORD}
+
+- tapOn:
+    id: "login-button"
+
+# --- 2. El servidor manda un código al correo del escalador ---
+- extendedWaitUntil:
+    visible:
+      id: "verification-input"
+    timeout: 20000
+- waitForAnimationToEnd

@@ -132,15 +132,17 @@ appId: com.diego.tfgbulderland
 - tapOn: "Gestionar Usuarios"
 
 # --- 2c-bis. Abonos: activar el abono que una escaladora ha solicitado ---
-# El filtro "Pendientes" deja a la vista solo a quien pidió el abono (Nuria Cano,
+# El filtro "Pendientes" deja a la vista a quien pidió el abono (Rocío Lamas,
 # que ya aportó su DNI). El admin lo verifica y lo activa eligiendo el tipo.
+# Nuria Cano ya no sirve aquí: se sembró sin DNI ni solicitud a propósito, para
+# que en la demostración de tres emuladores la pida ella en vivo.
 - tapOn: "Pendientes"
 - extendedWaitUntil:
-    visible: "Nuria Cano"
+    visible: "Rocío Lamas"
     timeout: 10000
 - assertVisible: "Pendiente"
 - tapOn:
-    id: "toggle-membership-nuria.atleta@bulderland.com"
+    id: "toggle-membership-rocio.atleta@bulderland.com"
 # Modal de tipo de abono (la caducidad la calcula el backend según la duración)
 - extendedWaitUntil:
     visible: "Tipo de abono"
@@ -153,7 +155,7 @@ appId: com.diego.tfgbulderland
 - tapOn:
     id: "toast"
     optional: true
-# Activada, Nuria sale de "Pendientes"; volvemos a "Todos" para el resto del flujo
+# Activada, Rocío sale de "Pendientes"; volvemos a "Todos" para el resto del flujo
 - tapOn: "Todos"
 
 # La lista de usuarios va ordenada alfabéticamente y, con datos "tamaño

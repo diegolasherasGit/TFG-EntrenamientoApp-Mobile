@@ -1,0 +1,28 @@
+appId: com.diego.tfgbulderland
+---
+# ============================================================================
+#  ENTRADA — no se graba.
+#
+#  Deja la app dentro, en el panel del rol, antes de que empiece la grabación:
+#  ningún vídeo enseña el login. El director (scripts/demo-roles-grabar.sh) lo
+#  lanza, espera a que termine y solo entonces arranca screenrecord y el flujo
+#  del rol.
+#
+#  Parámetros (maestro test -e):
+#    EMAIL, PASSWORD -> cuenta del rol
+#    BIENVENIDA      -> texto del panel que confirma que ya se está dentro
+# ============================================================================
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+- runFlow:
+    file: ../subflows/login-demo.yaml
+    env:
+      EMAIL: ${EMAIL}
+      PASSWORD: ${PASSWORD}
+- extendedWaitUntil:
+    visible: ${BIENVENIDA}
+    timeout: 40000
+# el panel pide sus datos al montarse: que el primer fotograma ya esté cargado
+- waitForAnimationToEnd

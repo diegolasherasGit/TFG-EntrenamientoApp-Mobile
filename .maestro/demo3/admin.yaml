@@ -1,0 +1,248 @@
+appId: com.diego.tfgbulderland
+env:
+  ADMIN_EMAIL: administrador@bulderland.com
+  PENDIENTE_EMAIL: nuria.atleta@bulderland.com
+  PENDIENTE_NOMBRE: Nuria Cano
+  COACH_NOMBRE: Hugo Bernal
+  COACH_EMAIL: hugo.entrenador@bulderland.com
+  COACH_PASSWORD: Password123
+  VIDEO_TITULO: Suspensiones en regleta - tecnica
+  VIDEO_URL: https://www.youtube.com/watch?v=y8ZTOb1qX2s
+---
+# ============================================================================
+#  ADMINISTRADOR — emulator-5554
+#
+#  Esto es un flujo PARA GRABAR, no para verificar: no lleva aserciones de mas
+#  ni recorridos que no aporten. Las esperas que quedan son las que hacen falta
+#  para saber cuando seguir; `tapOn` ya espera por su cuenta a que el elemento
+#  aparezca, asi que un extendedWaitUntil antes de un toque solo cuesta tiempo.
+#
+#  TRES acciones de aqui desbloquean a los otros dos emuladores, y por eso van
+#  las primeras, en este orden:
+#    1. Crear la cuenta del entrenador. Es la primera porque hasta que no
+#       existe, el emulador 5556 no puede ni entrar: la cuenta con la que se
+#       loguea en el clip 2 es LA QUE SE CREA AQUI, no una sembrada.
+#    2. Activar el abono de Nuria, que deja entrar al emulador 5558.
+#    3. Publicar el video de tecnica, que el entrenador elige en su ejercicio.
+#
+#  Los `waitForAnimationToEnd` que siguen a cada confirmacion no son de adorno:
+#  dejan el resultado en pantalla el tiempo suficiente para que se lea en el
+#  video. Sin ellos el flujo corta al fotograma siguiente y la accion principal
+#  no llega a verse.
+# ============================================================================
+
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+
+- runFlow:
+    file: ../subflows/login-demo.yaml
+    env:
+      EMAIL: ${ADMIN_EMAIL}
+      PASSWORD: password123
+
+- extendedWaitUntil:
+    visible: "Panel de Administrador"
+    timeout: 40000
+
+# --- Alta del entrenador (desbloquea el emulador 5556) ---
+# Se elige el rol a mano aunque el formulario ya venga en "Entrenador": en el
+# video es la accion que explica que las cuentas privilegiadas no se registran
+# solas, las da de alta un administrador.
+- scrollUntilVisible:
+    element:
+      text: "Crear Roles"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Crear Roles"
+- tapOn:
+    id: "admin-create-name"
+- inputText: ${COACH_NOMBRE}
+- tapOn:
+    id: "admin-create-email"
+- inputText: ${COACH_EMAIL}
+- tapOn:
+    id: "admin-create-password"
+- inputText: ${COACH_PASSWORD}
+# Enter para cerrar el teclado, que tapa el boton de crear. `hideKeyboard` no
+# vale: sin teclado abierto se traduce en un "atras" y saca de la pantalla.
+- pressKey: Enter
+- tapOn: "Entrenador"
+- waitForAnimationToEnd
+- tapOn:
+    id: "admin-create-submit"
+- extendedWaitUntil:
+    visible: "¡Éxito!"
+    timeout: 25000
+- waitForAnimationToEnd
+- tapOn:
+    id: "toast"
+    optional: true
+
+# --- Verifica el DNI de la solicitud y activa el abono (desbloquea el 5558) ---
+# En cuanto se toca el tipo de abono, la pantalla de Nuria cambia sola en el
+# otro emulador.
+# `router.back()` del alta deja el panel donde estaba, abajo del todo: hay que
+# subir para alcanzar "Gestionar Usuarios".
+# BARRERA: la solicitud la manda la escaladora desde el 5558 nada mas entrar,
+# con su DNI, y al administrador le llega como notificacion con ese DNI dentro.
+# Se espera AQUI, en la bandeja, y no en la lista de pendientes, porque asi se
+# ve de donde sale el dato que se va a verificar.
+#
+# Cada vuelta desliza para refrescar: la bandeja se rellena al montarse el
+# Provider y con un sondeo de 60 s, asi que sin el gesto se estaria hasta un
+# minuto mirando una lista que ya esta vieja. Si la solicitud no llega, el
+# bucle se agota y el flujo falla.
+- tapOn:
+    id: "notification-bell"
+- repeat:
+    times: 20
+    while:
+      notVisible: ".*${PENDIENTE_NOMBRE}.*"
+    commands:
+      - swipe:
+          start: 50%, 40%
+          end: 50%, 85%
+          duration: 500
+- waitForAnimationToEnd
+- back
+
+- scrollUntilVisible:
+    element:
+      text: "Gestionar Usuarios"
+    direction: UP
+    timeout: 15000
+- tapOn: "Gestionar Usuarios"
+- tapOn: "Pendientes"
+- tapOn:
+    id: "toggle-membership-${PENDIENTE_EMAIL}"
+- waitForAnimationToEnd
+- tapOn:
+    id: "plan-option-mensual"
+- extendedWaitUntil:
+    visible: "Abono activado"
+    timeout: 25000
+- waitForAnimationToEnd
+- back
+
+# --- Publica el video de tecnica que el entrenador esta esperando ---
+- repeat:
+    times: 3
+    while:
+      notVisible: "Panel de Administrador"
+    commands:
+      - back
+- tapOn: "Técnica de Ejercicios"
+- tapOn:
+    id: "admin-technique-fab"
+- tapOn: "Ej. Sentadilla búlgara"
+- inputText: ${VIDEO_TITULO}
+- tapOn: "https://youtube.com/watch?v=..."
+- inputText: ${VIDEO_URL}
+- tapOn: "Instrucciones sobre cómo realizar el ejercicio..."
+- inputText: "Colgarse en semiarqueo, hombros activos, sin bloquear los codos."
+- tapOn: "Fuerza"
+- tapOn: "Crear Video"
+- extendedWaitUntil:
+    visible: ${VIDEO_TITULO}
+    timeout: 30000
+- waitForAnimationToEnd
+- back
+
+# --- Fototeca ---
+- tapOn: "Fotos de Ejercicios"
+- extendedWaitUntil:
+    visible:
+      id: "admin-photos-fab"
+    timeout: 20000
+- waitForAnimationToEnd
+- back
+
+# --- Gestion global: los entrenamientos de todo el centro y el borrado logico ---
+# El buscador filtra por nombre o correo; sin el, "Usuario Borrable" queda al
+# final de una lista tamano produccion y hay que bajar hasta el.
+- scrollUntilVisible:
+    element:
+      text: "Gestionar Usuarios"
+    direction: UP
+    timeout: 15000
+- tapOn: "Gestionar Usuarios"
+- tapOn:
+    id: "manage-tab-plans"
+- waitForAnimationToEnd
+- tapOn:
+    id: "manage-tab-users"
+- tapOn:
+    id: "manage-search-input"
+- inputText: "Borrable"
+- tapOn:
+    id: "delete-user-borrable@bulderland.com"
+- tapOn:
+    id: "confirm-dialog-confirm"
+- extendedWaitUntil:
+    visible: "Cuenta desactivada"
+    timeout: 25000
+- waitForAnimationToEnd
+- tapOn:
+    id: "toast"
+    optional: true
+- back
+
+# --- Metricas de la plataforma ---
+- scrollUntilVisible:
+    element:
+      text: "Estadísticas"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Estadísticas"
+- extendedWaitUntil:
+    visible: "Estadísticas de la plataforma"
+    timeout: 25000
+- scroll
+- waitForAnimationToEnd
+- back
+
+# --- El borrado es reversible: vuelve la cuenta que se acaba de desactivar ---
+# Es la misma de hace un momento a proposito: borrar y restaurar en el mismo
+# clip es lo que ensena que `isActive` no destruye nada.
+- scrollUntilVisible:
+    element:
+      text: "Restaurar Usuario"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Restaurar Usuario"
+- scrollUntilVisible:
+    element:
+      id: "restore-user-borrable@bulderland.com"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: "restore-user-borrable@bulderland.com"
+- tapOn:
+    id: "confirm-dialog-confirm"
+- extendedWaitUntil:
+    visible: "¡Restaurado!"
+    timeout: 30000
+- waitForAnimationToEnd
+- tapOn:
+    id: "toast"
+    optional: true
+- back
+
+# --- Perfil y salida ---
+- scrollUntilVisible:
+    element:
+      text: "Mi Perfil"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Mi Perfil"
+- scrollUntilVisible:
+    element:
+      text: "Cerrar Sesión"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Cerrar Sesión"
+- extendedWaitUntil:
+    visible: "Plataforma de Entrenamiento"
+    timeout: 25000

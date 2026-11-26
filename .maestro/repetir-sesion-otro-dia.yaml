@@ -1,0 +1,151 @@
+appId: com.diego.tfgbulderland
+env:
+  COACH_EMAIL: carlos.entrenador@bulderland.com
+  PLAN_NAME: Programa Élite - Fuerza y Escalada
+  FRIDAY_WORKOUT: Día 5 - Proyectos al Límite
+---
+# ===== Repetir una sesión en otro día =====
+# Flujo de demostración: el entrenador duplica una sesión ya montada y le cambia
+# la fecha a la copia, que es la forma de repetir un entrenamiento sin volver a
+# crearlo ejercicio por ejercicio.
+#
+# Pensado para grabarse en vídeo (adb screenrecord), así que lleva esperas
+# explícitas en los momentos en los que hay algo que mirar.
+
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+
+# Login en línea (sin el subflow compartido): aquí no se usa hideKeyboard, que en
+# esta pantalla envía un "atrás" y saca de la aplicación si el teclado no está abierto.
+- extendedWaitUntil:
+    visible:
+      id: "login-screen"
+    timeout: 25000
+
+- tapOn:
+    id: "email-input"
+- inputText: ${COACH_EMAIL}
+
+- tapOn:
+    id: "password-input"
+- inputText: password123
+
+- tapOn:
+    id: "login-button"
+
+- extendedWaitUntil:
+    visible: "Panel de entrenador"
+    timeout: 20000
+- waitForAnimationToEnd
+
+# --- 1. Ir a la lista de planes ---
+- tapOn: "tab-workouts"
+
+- extendedWaitUntil:
+    visible: "Mis Planes"
+    timeout: 10000
+- waitForAnimationToEnd
+
+- scrollUntilVisible:
+    element:
+      text: ${PLAN_NAME}
+    direction: DOWN
+    timeout: 15000
+
+- tapOn: ${PLAN_NAME}
+
+# --- 2. Dentro del plan: las sesiones con su día y su hora ---
+- extendedWaitUntil:
+    visible:
+      id: "create-workout-btn"
+    timeout: 15000
+
+- extendedWaitUntil:
+    visible: ${FRIDAY_WORKOUT}
+    timeout: 10000
+- waitForAnimationToEnd
+
+# --- 3. Duplicar la sesión ---
+# El id lleva dentro el identificador de la sesión, por eso se busca por regex:
+# coge la primera tarjeta de la lista, que es la más próxima en el tiempo.
+- tapOn:
+    id: "duplicate-workout-.*"
+
+- extendedWaitUntil:
+    visible: "Duplicar sesión"
+    timeout: 8000
+- waitForAnimationToEnd
+
+- tapOn:
+    id: "confirm-dialog-confirm"
+
+# La copia nace el mismo día que la original
+- extendedWaitUntil:
+    visible: ".*Proyectos al Límite \\(Copia\\).*"
+    timeout: 15000
+- waitForAnimationToEnd
+
+# --- 4. Cambiar la fecha de la copia ---
+- tapOn:
+    id: "edit-workout-.*"
+
+- extendedWaitUntil:
+    visible: "Editar Sesión"
+    timeout: 8000
+- waitForAnimationToEnd
+
+# El botón del calendario no tiene testID: va a la derecha del campo de fecha.
+- tapOn:
+    point: "89%,72%"
+
+- extendedWaitUntil:
+    visible: "Seleccionar Fecha"
+    timeout: 8000
+- waitForAnimationToEnd
+
+# Una semana después: del viernes 4 al viernes 11
+- tapOn: "11"
+
+- extendedWaitUntil:
+    visible: ".*-09-11"
+    timeout: 8000
+- waitForAnimationToEnd
+
+- tapOn:
+    id: "confirm-create-workout-btn"
+
+- extendedWaitUntil:
+    visible: "Guardar cambios"
+    timeout: 8000
+
+- tapOn:
+    id: "confirm-dialog-confirm"
+
+- extendedWaitUntil:
+    notVisible: "Editar Sesión"
+    timeout: 15000
+
+# --- 5. La misma sesión, ahora en dos días distintos ---
+- extendedWaitUntil:
+    visible: ".*11 sept 2026.*"
+    timeout: 15000
+- assertVisible: ".*4 sept 2026.*"
+- waitForAnimationToEnd
+
+# --- 6. Y así queda en el calendario ---
+- back
+- back
+
+- extendedWaitUntil:
+    visible: "Panel de entrenador"
+    timeout: 15000
+    optional: true
+
+- tapOn: "tab-calendar"
+
+- extendedWaitUntil:
+    visible: "Calendario"
+    timeout: 10000
+- waitForAnimationToEnd

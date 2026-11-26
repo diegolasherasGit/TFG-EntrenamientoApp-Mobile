@@ -50,7 +50,11 @@ appId: com.diego.tfgbulderland
     visible: "Mis Planes"
     timeout: 20000
 
-- assertVisible: "Programa Élite - Fuerza y Escalada"
+- scrollUntilVisible:
+    element:
+      text: "Programa Élite - Fuerza y Escalada"
+    direction: DOWN
+    timeout: 10000
 
 # --- 2a. Crear plan nuevo ---
 - tapOn:
@@ -151,8 +155,10 @@ appId: com.diego.tfgbulderland
     notVisible: "Crear Nuevo Plan"
     timeout: 10000
 
-- extendedWaitUntil:
-    visible: "Plan Maestro E2E"
+- scrollUntilVisible:
+    element:
+      text: "Plan Maestro E2E"
+    direction: UP
     timeout: 15000
 
 # --- 2b. Crear sesión para el nuevo Plan Maestro E2E ---

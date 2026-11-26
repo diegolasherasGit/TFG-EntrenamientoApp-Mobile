@@ -1,0 +1,39 @@
+appId: com.diego.tfgbulderland
+---
+# Login para las demostraciones grabadas. Igual que login.yaml pero sin
+# hideKeyboard: se graban con el teclado de voz como predeterminado (no
+# autocorrige ni tapa pantalla) y, al no haber teclado, ocultarlo falla.
+# Subflow de login parametrizado.
+# Parámetros (se pasan con `runFlow.env`):
+#   EMAIL     -> correo de la cuenta
+#   PASSWORD  -> contraseña (por defecto password123 si no se indica)
+#
+# Ejemplo de uso desde un flujo:
+#   - runFlow:
+#       file: subflows/login.yaml
+#       env:
+#         EMAIL: ${ATHLETE_EMAIL}
+#         PASSWORD: password123
+
+# Esperar a que desaparezca el loading spinner del AuthContext (si está presente)
+- extendedWaitUntil:
+    notVisible:
+      id: "activity-indicator"
+    timeout: 10000
+    optional: true
+
+- extendedWaitUntil:
+    visible:
+      id: "login-screen"
+    timeout: 25000
+
+- tapOn:
+    id: "email-input"
+- inputText: ${EMAIL}
+
+- tapOn:
+    id: "password-input"
+- inputText: ${PASSWORD}
+
+- tapOn:
+    id: "login-button"

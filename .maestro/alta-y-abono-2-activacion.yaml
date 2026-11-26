@@ -1,0 +1,156 @@
+appId: com.diego.tfgbulderland
+env:
+  NUEVO_EMAIL: sergio.demo@bulderland.com
+  NUEVO_PASSWORD: Bulder2026
+  NUEVO_NOMBRE: Sergio Escalador
+  NUEVO_DNI: 73925841T
+  ADMIN_EMAIL: administrador@bulderland.com
+  ADMIN_PASSWORD: password123
+---
+# ===== Alta de un escalador y activación del abono (parte 2 de 2) =====
+# Continúa donde acabó la parte 1, con la pantalla del código de verificación
+# abierta. El código llega por la variable CODIGO (se lee del servidor).
+#
+# Recorrido: verificar cuenta -> el escalador no tiene acceso y pide el abono con
+# su DNI -> el administrador lo activa por un mes -> el escalador ya entra.
+
+# --- 1. Verificar la cuenta con el código recibido ---
+- tapOn:
+    id: "verification-input"
+- inputText: ${CODIGO}
+
+- tapOn:
+    id: "verify-button"
+
+# --- 2. Cuenta creada, pero sin acceso a los entrenamientos ---
+- extendedWaitUntil:
+    visible: "Sin abono activo"
+    timeout: 25000
+- waitForAnimationToEnd
+
+- tapOn:
+    id: "no-membership-dni"
+- inputText: ${NUEVO_DNI}
+
+- tapOn:
+    id: "no-membership-request"
+
+- extendedWaitUntil:
+    visible: "Solicitud en revisión"
+    timeout: 15000
+- waitForAnimationToEnd
+
+- tapOn:
+    id: "no-membership-logout"
+
+# --- 3. Entra el administrador ---
+- extendedWaitUntil:
+    visible:
+      id: "login-screen"
+    timeout: 20000
+
+- tapOn:
+    id: "email-input"
+- inputText: ${ADMIN_EMAIL}
+
+- tapOn:
+    id: "password-input"
+- inputText: ${ADMIN_PASSWORD}
+
+- tapOn:
+    id: "login-button"
+
+- extendedWaitUntil:
+    visible: "Panel de Administrador"
+    timeout: 20000
+- waitForAnimationToEnd
+
+- tapOn: "Gestionar Usuarios"
+
+- extendedWaitUntil:
+    visible: "Buscar por nombre o email..."
+    timeout: 15000
+- waitForAnimationToEnd
+
+# --- 4. La solicitud pendiente, con el DNI que aportó el escalador ---
+- tapOn: "Pendientes"
+
+- extendedWaitUntil:
+    visible: ${NUEVO_NOMBRE}
+    timeout: 10000
+- assertVisible: ".*${NUEVO_DNI}.*"
+- waitForAnimationToEnd
+
+- tapOn:
+    id: "toggle-membership-${NUEVO_EMAIL}"
+
+- extendedWaitUntil:
+    visible: "Tipo de abono"
+    timeout: 8000
+- waitForAnimationToEnd
+
+# --- 5. Un mes ---
+- tapOn:
+    id: "plan-option-mensual"
+
+- extendedWaitUntil:
+    visible: "Abono activado"
+    timeout: 15000
+- waitForAnimationToEnd
+
+# Ya no queda en pendientes: se busca por nombre para ver su ficha con el abono
+- tapOn: "Escaladores/as"
+- tapOn:
+    id: "manage-search-input"
+- inputText: ${NUEVO_NOMBRE}
+
+- extendedWaitUntil:
+    visible: ".*mensual.*"
+    timeout: 10000
+- assertVisible: ".*Abono activo.*"
+- waitForAnimationToEnd
+
+# --- 6. Sale el administrador ---
+# El primer "atrás" cierra el teclado del buscador; el segundo sale de Gestionar.
+- back
+- back
+- extendedWaitUntil:
+    visible: "Panel de Administrador"
+    timeout: 15000
+
+- scrollUntilVisible:
+    element:
+      text: "Cerrar Sesión"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Cerrar Sesión"
+
+# --- 7. El escalador vuelve a entrar y ya tiene sus entrenamientos ---
+- extendedWaitUntil:
+    visible:
+      id: "login-screen"
+    timeout: 20000
+
+- tapOn:
+    id: "email-input"
+- inputText: ${NUEVO_EMAIL}
+
+- tapOn:
+    id: "password-input"
+- inputText: ${NUEVO_PASSWORD}
+
+- tapOn:
+    id: "login-button"
+
+- extendedWaitUntil:
+    visible: "¿Listo para superar tus límites?"
+    timeout: 25000
+
+# Dejar que el panel termine de cargar antes de acabar (si no, el vídeo se corta
+# con los indicadores de carga girando)
+- extendedWaitUntil:
+    notVisible:
+      id: "activity-indicator"
+    timeout: 15000
+    optional: true
+- waitForAnimationToEnd

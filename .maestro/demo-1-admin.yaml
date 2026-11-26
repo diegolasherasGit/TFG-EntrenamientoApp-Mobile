@@ -1,0 +1,61 @@
+appId: com.diego.tfgbulderland
+env:
+  ADMIN_EMAIL: administrador@bulderland.com
+  PENDIENTE_EMAIL: rocio.atleta@bulderland.com
+  PENDIENTE_NOMBRE: Rocío Lamas
+---
+# ===== DEMO 1 · Administrador (~60 s) =====
+# Para grabar, no para verificar: sin aserciones de más y sin recorridos que
+# no aporten. Verifica el pago de una solicitud pendiente y activa el abono.
+
+- launchApp:
+    clearState: true
+
+- runFlow:
+    file: subflows/login-demo.yaml
+    env:
+      EMAIL: ${ADMIN_EMAIL}
+      PASSWORD: password123
+
+- extendedWaitUntil:
+    visible: "Panel de Administrador"
+    timeout: 25000
+- waitForAnimationToEnd
+
+# --- Las solicitudes pendientes ---
+- tapOn: "Gestionar Usuarios"
+- extendedWaitUntil:
+    visible: "Buscar por nombre o email..."
+    timeout: 15000
+- waitForAnimationToEnd
+
+- tapOn: "Pendientes"
+- extendedWaitUntil:
+    visible: ${PENDIENTE_NOMBRE}
+    timeout: 15000
+- waitForAnimationToEnd
+
+# --- Se verifica el DNI contra recepción y se activa ---
+- tapOn:
+    id: "toggle-membership-${PENDIENTE_EMAIL}"
+- extendedWaitUntil:
+    visible: "Tipo de abono"
+    timeout: 10000
+- waitForAnimationToEnd
+
+- tapOn:
+    id: "plan-option-mensual"
+- extendedWaitUntil:
+    visible: "Abono activado"
+    timeout: 15000
+- waitForAnimationToEnd
+
+# --- La caducidad ya está calculada ---
+- tapOn: "Escaladores/as"
+- tapOn:
+    id: "manage-search-input"
+- inputText: ${PENDIENTE_NOMBRE}
+- extendedWaitUntil:
+    visible: ".*mensual.*"
+    timeout: 15000
+- waitForAnimationToEnd

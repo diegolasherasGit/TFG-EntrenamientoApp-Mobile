@@ -1,0 +1,172 @@
+appId: com.diego.tfgbulderland
+env:
+  COACH_NOMBRE: Hugo Bernal
+  COACH_EMAIL: hugo.entrenador@bulderland.com
+  COACH_PASSWORD: Password123
+  PENDIENTE_EMAIL: rocio.atleta@bulderland.com
+  PENDIENTE_NOMBRE: Rocío Lamas
+  VIDEO_TITULO: Suspensiones en regleta - tecnica
+  VIDEO_URL: https://www.youtube.com/watch?v=y8ZTOb1qX2s
+  RESTAURAR_EMAIL: eliminado.usuario@bulderland.com
+---
+# ============================================================================
+#  VÍDEO 1 · ADMINISTRADOR — se graba. Empieza ya dentro, en su panel.
+#
+#  Tres vídeos independientes que se graban uno detrás de otro sobre la misma
+#  siembra: lo que crea este lo usan los otros dos.
+#    - la cuenta del entrenador  -> con ella entra el vídeo 2
+#    - el abono de Rocío         -> sin él no entra al contenido en el vídeo 3
+#    - el vídeo de técnica       -> el entrenador lo pone en su ejercicio
+#  Y además restaura una cuenta borrada: el borrado es lógico y reversible.
+#  Cierra con las estadísticas de la plataforma.
+#
+#  Para grabar, no para verificar: sin aserciones de más.
+#
+#  Sin hideKeyboard: si no hay teclado abierto, Maestro lo traduce en un
+#  «atrás» que saca de la pantalla. Donde el teclado tapa un botón, Enter.
+#
+#  Las pausas para leer un resultado son un extendedWaitUntil opcional sobre
+#  "__pausa__", que no aparece nunca: espera su timeout entero, y el montaje
+#  (scripts/demo-roles-montar.py) las reconoce y las deja a velocidad real.
+# ============================================================================
+
+# --- Alta del entrenador que se usa en el vídeo 2 ---
+- scrollUntilVisible:
+    element:
+      text: "Crear Roles"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Crear Roles"
+- tapOn:
+    id: "admin-create-name"
+- inputText: ${COACH_NOMBRE}
+- tapOn:
+    id: "admin-create-email"
+- inputText: ${COACH_EMAIL}
+- tapOn:
+    id: "admin-create-password"
+- inputText: ${COACH_PASSWORD}
+# Enter cierra el teclado, que tapa el botón de crear. El rol ya viene en
+# «Entrenador»: tocarlo no cambia nada en pantalla y eran segundos muertos
+- pressKey: Enter
+- tapOn:
+    id: "admin-create-submit"
+- extendedWaitUntil:
+    visible: "¡Éxito!"
+    timeout: 25000
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn:
+    id: "toast"
+    optional: true
+
+# --- Verifica el DNI de Rocío y le activa el abono ---
+# el alta vuelve al panel abajo del todo: hay que subir a por la tarjeta
+- scrollUntilVisible:
+    element:
+      text: "Gestionar Usuarios"
+    direction: UP
+    timeout: 15000
+- tapOn: "Gestionar Usuarios"
+- tapOn: "Pendientes"
+- extendedWaitUntil:
+    visible: ${PENDIENTE_NOMBRE}
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn:
+    id: "toggle-membership-${PENDIENTE_EMAIL}"
+- waitForAnimationToEnd
+- tapOn:
+    id: "plan-option-mensual"
+- extendedWaitUntil:
+    visible: "Abono activado"
+    timeout: 25000
+# la caducidad ya calculada, en su ficha de escaladora: la pausa va aquí y no
+# en «Pendientes», que se ha quedado vacía
+- tapOn: "Escaladores/as"
+- scrollUntilVisible:
+    element:
+      text: ${PENDIENTE_NOMBRE}
+    direction: DOWN
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2500
+    optional: true
+- back
+
+# --- Publica el vídeo de técnica que el entrenador pondrá en su ejercicio ---
+- repeat:
+    times: 3
+    while:
+      notVisible: "Panel de Administrador"
+    commands:
+      - back
+- tapOn: "Técnica de Ejercicios"
+- tapOn:
+    id: "admin-technique-fab"
+- tapOn: "Ej. Sentadilla búlgara"
+- inputText: ${VIDEO_TITULO}
+- tapOn: "https://youtube.com/watch?v=..."
+- inputText: ${VIDEO_URL}
+- tapOn: "Instrucciones sobre cómo realizar el ejercicio..."
+- inputText: "Colgarse en semiarqueo, hombros activos, sin bloquear los codos."
+- tapOn: "Fuerza"
+- tapOn: "Crear Video"
+- extendedWaitUntil:
+    visible: ${VIDEO_TITULO}
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- back
+
+# --- Restaura una cuenta borrada ---
+- scrollUntilVisible:
+    element:
+      text: "Restaurar Usuario"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Restaurar Usuario"
+- scrollUntilVisible:
+    element:
+      id: "restore-user-${RESTAURAR_EMAIL}"
+    direction: DOWN
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn:
+    id: "restore-user-${RESTAURAR_EMAIL}"
+- tapOn:
+    id: "confirm-dialog-confirm"
+- extendedWaitUntil:
+    visible: "¡Restaurado!"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true
+
+# --- Las estadísticas de la plataforma ---
+# el panel conserva el scroll de antes: la tarjeta queda justo encima de
+# «Restaurar Usuario». Sin el repeat de «atrás» de más arriba: con el título
+# del panel fuera de la vista, seguiría pulsando y saldría de la app
+- back
+- scrollUntilVisible:
+    element:
+      text: "Estadísticas"
+    direction: UP
+    timeout: 15000
+- tapOn: "Estadísticas"
+# cabe entera en pantalla: no hace falta desplazarse
+- extendedWaitUntil:
+    visible: "Actividad diaria"
+    timeout: 25000
+- waitForAnimationToEnd
+# pausa larga: el panel se explica parando el vídeo aquí
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 6000
+    optional: true

@@ -1,0 +1,148 @@
+appId: com.diego.tfgbulderland
+env:
+  PLAN_NUEVO: Fuerza de Agarre - Bloque
+  SESION_NUEVA: Semana 1 - Suspensiones
+---
+# ============================================================================
+#  VÍDEO 3 · ESCALADORA — se graba. Empieza ya dentro, en su panel: es Rocío,
+#  a quien el administrador activó el abono en el vídeo 1.
+#
+#  Cierra la cadena: se inscribe en el plan del vídeo 2, lee el mensaje de su
+#  entrenador y le contesta, hace la sesión —con el vídeo de técnica que eligió
+#  el entrenador—, la registra y la ve en su progreso.
+#
+#  La sesión se abre desde el plan y no desde el calendario: la fecha por
+#  defecto de una sesión nueva se calcula en UTC, así que de madrugada cae en
+#  el día anterior y no aparecería como "hoy".
+#
+#  inputText solo admite ASCII: los textos van sin acentos.
+# ============================================================================
+
+# --- Se inscribe en el plan que ha creado su entrenador ---
+- tapOn: "tab-workouts"
+- tapOn:
+    id: "athlete-tab-explore"
+# la lista no va ordenada y el plan recién creado sale el último
+- scrollUntilVisible:
+    element:
+      text: ${PLAN_NUEVO}
+    direction: DOWN
+    visibilityPercentage: 10
+    timeout: 20000
+- tapOn: ${PLAN_NUEVO}
+- tapOn:
+    id: "confirm-dialog-confirm"
+- tapOn:
+    id: "athlete-tab-my-plans"
+- extendedWaitUntil:
+    visible: ${PLAN_NUEVO}
+    timeout: 25000
+- waitForAnimationToEnd
+
+# --- El mensaje de su entrenador, y su respuesta ---
+- tapOn: ${PLAN_NUEVO}
+- tapOn:
+    id: "plan-chat-btn"
+- extendedWaitUntil:
+    visible: ".*sin bloquear codos.*"
+    timeout: 25000
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true
+- tapOn:
+    id: "chat-input"
+- inputText: "Entendido, lo pruebo hoy mismo"
+- tapOn:
+    id: "chat-send-btn"
+- extendedWaitUntil:
+    visible: ".*Entendido.*"
+    timeout: 25000
+# el teclado sigue abierto tras enviar: el primer «atrás» solo lo cierra, y
+# deja ver la conversación entera
+- back
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- repeat:
+    times: 3
+    while:
+      notVisible: ${SESION_NUEVA}
+    commands:
+      - back
+
+# --- La sesión: se apunta, registra la carga real y la cierra ---
+- tapOn: ${SESION_NUEVA}
+- extendedWaitUntil:
+    visible: "Suspensiones en regleta"
+    timeout: 20000
+- tapOn:
+    id: "attend-toggle"
+# con la foto y el botón de técnica, la carga queda al pie de la pantalla; y con
+# el teclado abierto, lo que hay debajo del campo enfocado queda tapado. Por eso
+# cada campo se cierra con Enter antes de tocar el siguiente.
+- scrollUntilVisible:
+    element:
+      id: "exercise-0-add-note"
+    direction: DOWN
+    visibilityPercentage: 100
+    timeout: 15000
+- tapOn:
+    id: "exercise-0-load"
+- eraseText: 50
+- inputText: "22kg"
+- pressKey: Enter
+- tapOn:
+    id: "exercise-0-add-note"
+- tapOn:
+    id: "exercise-0-notes"
+- inputText: "La ultima serie se me hizo larga."
+- pressKey: Enter
+- scrollUntilVisible:
+    element:
+      id: "toggle-exercise-0"
+    direction: UP
+    visibilityPercentage: 100
+    timeout: 15000
+- tapOn:
+    id: "toggle-exercise-0"
+- scrollUntilVisible:
+    element:
+      id: "add-general-notes"
+    direction: DOWN
+    visibilityPercentage: 100
+    timeout: 25000
+- tapOn:
+    id: "add-general-notes"
+- tapOn:
+    id: "general-notes-input"
+- inputText: "Primera sesion del plan, buenas sensaciones."
+# es multilínea: Enter añadiría un salto, así que el teclado se cierra con «atrás»
+- back
+- scrollUntilVisible:
+    element:
+      id: "submit-workout-btn"
+    direction: DOWN
+    visibilityPercentage: 100
+    timeout: 15000
+- tapOn:
+    id: "submit-workout-btn"
+- tapOn:
+    id: "confirm-dialog-confirm"
+- waitForAnimationToEnd
+# al terminar vuelve a la pantalla del plan, que es una ruta apilada sin
+# barra de pestañas: hace falta un paso atrás para recuperarla
+- back
+
+# --- Y lo ve en su progreso ---
+- tapOn: "tab-stats"
+- extendedWaitUntil:
+    visible: "Actividad semanal"
+    timeout: 30000
+- waitForAnimationToEnd
+# pausa larga: el progreso se explica parando el vídeo aquí
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 5500
+    optional: true
