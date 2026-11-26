@@ -33,6 +33,7 @@ El servidor (API REST + Socket.IO) está en **[TFG-EntrenamientoApp-Backend](htt
 - [Integración continua](#-integración-continua)
 - [Decisiones de diseño y detalles de plataforma](#-decisiones-de-diseño-y-detalles-de-plataforma)
 - [Scripts disponibles](#-scripts-disponibles)
+- [Licencia](#-licencia)
 
 ---
 
@@ -342,3 +343,9 @@ Las pruebas de Maestro necesitan emulador y backend, así que se lanzan en local
 | `pnpm run maestro:e2e` | Re-seed (Docker) + suite Maestro completa |
 | `pnpm run maestro:athlete` · `:coach` · `:admin` | Flujo Maestro de un rol |
 | `pnpm run seed:maestro` · `seed:maestro:docker` | Lanza el seed de Maestro del backend |
+
+---
+
+## 📄 Licencia
+
+**Todos los derechos reservados.** Este repositorio es público solo para que se pueda consultar como muestra de mi trabajo (portfolio, procesos de selección y evaluación del TFG). No está permitido usar, ejecutar, desplegar, copiar, modificar ni redistribuir el código, ni conectar clientes a los servidores de la aplicación, sin mi autorización por escrito. Las instrucciones de puesta en marcha documentan cómo se desarrolló el proyecto; no conceden permiso de uso. Consulta [`LICENSE`](LICENSE).
